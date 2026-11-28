@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 
 namespace App\Http\Controllers\Admin;
 
@@ -69,8 +69,8 @@ class ReportController extends Controller
             }
 
             // Ordenar descendente
-            usort($all, fn($a, $b) => $this->extractTimestamp($b['fechaCreacion'] ?? $b['createdAt'] ?? null)
-                <=> $this->extractTimestamp($a['fechaCreacion'] ?? $a['createdAt'] ?? null));
+            usort($all, fn($a, $b) => $this->extractTimestamp($b['fechaCreacion'] ?? $b['timestamp'] ?? ($b['createdAt'] ?? null))
+                <=> $this->extractTimestamp($a['fechaCreacion'] ?? $a['timestamp'] ?? ($a['createdAt'] ?? null)));
 
             $items = array_values($all);
 
@@ -161,7 +161,7 @@ class ReportController extends Controller
                 $all = array_filter($all, function ($r) use ($searchLower) {
                     return str_contains(strtolower($r['id'] ?? ''), $searchLower)
                         || str_contains(strtolower($r['userId'] ?? ''), $searchLower)
-                        || str_contains(strtolower($r['rewardName'] ?? ($r['rewardId'] ?? '')), $searchLower);
+                        || str_contains(strtolower($r['incentiveTitle'] ?? ($r['rewardName'] ?? ($r['rewardId'] ?? ''))), $searchLower);
                 });
             }
 
@@ -178,14 +178,14 @@ class ReportController extends Controller
                 $toTs = $dateTo ? strtotime($dateTo . ' 23:59:59') : PHP_INT_MAX;
 
                 $all = array_filter($all, function ($r) use ($fromTs, $toTs) {
-                    $ts = $this->extractTimestamp($r['createdAt'] ?? null);
+                    $ts = $this->extractTimestamp($r['timestamp'] ?? ($r['createdAt'] ?? null));
                     return $ts >= $fromTs && $ts <= $toTs;
                 });
             }
 
             // Ordenar descendente
-            usort($all, fn($a, $b) => $this->extractTimestamp($b['createdAt'] ?? null)
-                <=> $this->extractTimestamp($a['createdAt'] ?? null));
+            usort($all, fn($a, $b) => $this->extractTimestamp($b['timestamp'] ?? ($b['createdAt'] ?? null))
+                <=> $this->extractTimestamp($a['timestamp'] ?? ($a['createdAt'] ?? null)));
 
             $items = array_values($all);
 
@@ -193,7 +193,7 @@ class ReportController extends Controller
             $pendingCount = 0;
             $approvedCount = 0;
             foreach ($items as $r) {
-                $redeemedPoints += (int)($r['ecoPoints'] ?? ($r['pointsCost'] ?? 0));
+                $redeemedPoints += (int)($r['pointsSpent'] ?? ($r['ecoPoints'] ?? ($r['pointsCost'] ?? 0)));
                 $st = strtoupper($r['status'] ?? 'PENDING');
                 if ($st === 'PENDING') $pendingCount++;
                 if ($st === 'APPROVED') $approvedCount++;
@@ -310,8 +310,8 @@ class ReportController extends Controller
             });
         }
 
-        usort($allTransactions, fn($a, $b) => $this->extractTimestamp($b['fechaCreacion'] ?? $b['createdAt'] ?? null)
-            <=> $this->extractTimestamp($a['fechaCreacion'] ?? $a['createdAt'] ?? null));
+        usort($allTransactions, fn($a, $b) => $this->extractTimestamp($b['fechaCreacion'] ?? $b['timestamp'] ?? ($b['createdAt'] ?? null))
+            <=> $this->extractTimestamp($a['fechaCreacion'] ?? $a['timestamp'] ?? ($a['createdAt'] ?? null)));
 
         $headers = ['ID / Token', 'Usuario ID', 'Material', 'Botellas PET', 'Latas Aluminio', 'EcoPoints Otorgados', 'Máquina ID', 'Estado', 'Fecha'];
         $rows = [];
@@ -355,7 +355,7 @@ class ReportController extends Controller
             $allRedemptions = array_filter($allRedemptions, function ($r) use ($searchLower) {
                 return str_contains(strtolower($r['id'] ?? ''), $searchLower)
                     || str_contains(strtolower($r['userId'] ?? ''), $searchLower)
-                    || str_contains(strtolower($r['rewardName'] ?? ($r['rewardId'] ?? '')), $searchLower);
+                    || str_contains(strtolower($r['incentiveTitle'] ?? ($r['rewardName'] ?? ($r['rewardId'] ?? ''))), $searchLower);
             });
         }
 
@@ -368,20 +368,20 @@ class ReportController extends Controller
             $toTs = $dateTo ? strtotime($dateTo . ' 23:59:59') : PHP_INT_MAX;
 
             $allRedemptions = array_filter($allRedemptions, function ($r) use ($fromTs, $toTs) {
-                $ts = $this->extractTimestamp($r['createdAt'] ?? null);
+                $ts = $this->extractTimestamp($r['timestamp'] ?? ($r['createdAt'] ?? null));
                 return $ts >= $fromTs && $ts <= $toTs;
             });
         }
 
-        usort($allRedemptions, fn($a, $b) => $this->extractTimestamp($b['createdAt'] ?? null)
-            <=> $this->extractTimestamp($a['createdAt'] ?? null));
+        usort($allRedemptions, fn($a, $b) => $this->extractTimestamp($b['timestamp'] ?? ($b['createdAt'] ?? null))
+            <=> $this->extractTimestamp($a['timestamp'] ?? ($a['createdAt'] ?? null)));
 
         $headers = ['ID Canje', 'Usuario ID', 'Recompensa', 'EcoPoints Canjeados', 'Estado', 'Fecha'];
         $rows = [];
 
         foreach ($allRedemptions as $redemption) {
             $dateStr = 'N/A';
-            $ts = $this->extractTimestamp($redemption['createdAt'] ?? null);
+            $ts = $this->extractTimestamp($redemption['timestamp'] ?? ($redemption['createdAt'] ?? null));
             if ($ts > 0) {
                 $dateStr = date('Y-m-d H:i:s', $ts);
             }
@@ -389,8 +389,8 @@ class ReportController extends Controller
             $rows[] = [
                 $redemption['id'] ?? '',
                 $redemption['userId'] ?? '',
-                $redemption['rewardName'] ?? ($redemption['rewardId'] ?? 'Recompensa'),
-                $redemption['ecoPoints'] ?? ($redemption['pointsCost'] ?? 0),
+                $redemption['incentiveTitle'] ?? ($redemption['rewardName'] ?? ($redemption['rewardId'] ?? 'Recompensa')),
+                $redemption['pointsSpent'] ?? ($redemption['ecoPoints'] ?? ($redemption['pointsCost'] ?? 0)),
                 $redemption['status'] ?? 'PENDING',
                 $dateStr,
             ];
@@ -409,7 +409,11 @@ class ReportController extends Controller
             return $dt instanceof \DateTimeInterface ? $dt->getTimestamp() : 0;
         }
         if ($val instanceof \DateTimeInterface) return $val->getTimestamp();
-        return is_numeric($val) ? (int)$val : (strtotime((string)$val) ?: 0);
+        if (is_numeric($val)) {
+            $num = (int)$val;
+            return $num > 10000000000 ? (int)($num / 1000) : $num;
+        }
+        return strtotime((string)$val) ?: 0;
     }
 }
 
