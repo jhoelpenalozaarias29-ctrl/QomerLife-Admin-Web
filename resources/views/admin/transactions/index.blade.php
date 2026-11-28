@@ -135,9 +135,20 @@
                             </span>
                         </td>
                         <td class="py-3">
-                            <span class="small font-mono" style="color:var(--qomer-text-muted);">
-                                {{ \Illuminate\Support\Str::limit($transaction['userId'] ?? 'N/A', 18) }}
-                            </span>
+                            @if(!empty($transaction['userName']) && $transaction['userName'] !== 'Anónimo')
+                                <div class="d-flex flex-column">
+                                    <span class="fw-semibold text-white small">{{ $transaction['userName'] }}</span>
+                                    @if(!empty($transaction['userEmail']))
+                                        <span class="text-xs" style="color:var(--qomer-text-muted); font-size: 0.72rem;">{{ $transaction['userEmail'] }}</span>
+                                    @elseif(!empty($transaction['userId']))
+                                        <span class="font-mono text-xs" style="color:var(--qomer-text-muted); font-size: 0.72rem;">{{ \Illuminate\Support\Str::limit($transaction['userId'], 14) }}</span>
+                                    @endif
+                                </div>
+                            @elseif(!empty($transaction['userId']) && $transaction['userId'] !== 'Anónimo')
+                                <span class="small font-mono" style="color:var(--qomer-cyan);">{{ \Illuminate\Support\Str::limit($transaction['userId'], 16) }}</span>
+                            @else
+                                <span class="small" style="color:var(--qomer-text-muted);">Anónimo</span>
+                            @endif
                         </td>
                         <td class="py-3">
                             @php $mat = strtoupper($transaction['material'] ?? ''); @endphp

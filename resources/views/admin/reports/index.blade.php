@@ -302,7 +302,22 @@
                             @endphp
                             <tr class="qomer-table-row" style="border-bottom:1px solid var(--qomer-border);">
                                 <td class="ps-4 py-3 font-mono small" style="color:var(--qomer-emerald);">{{ \Illuminate\Support\Str::limit($item['token'] ?? $item['id'] ?? '', 12) }}</td>
-                                <td class="py-3 small" style="color:var(--qomer-text-muted);">{{ \Illuminate\Support\Str::limit($item['userId'] ?? 'Anónimo', 16) }}</td>
+                                <td class="py-3">
+                                    @if(!empty($item['userName']) && $item['userName'] !== 'Anónimo')
+                                        <div class="d-flex flex-column">
+                                            <span class="fw-semibold text-white small">{{ $item['userName'] }}</span>
+                                            @if(!empty($item['userEmail']))
+                                                <span class="text-xs" style="color:var(--qomer-text-muted); font-size: 0.72rem;">{{ $item['userEmail'] }}</span>
+                                            @elseif(!empty($item['userId']))
+                                                <span class="font-mono text-xs" style="color:var(--qomer-text-muted); font-size: 0.72rem;">{{ \Illuminate\Support\Str::limit($item['userId'], 14) }}</span>
+                                            @endif
+                                        </div>
+                                    @elseif(!empty($item['userId']) && $item['userId'] !== 'Anónimo')
+                                        <span class="small font-mono" style="color:var(--qomer-cyan);">{{ \Illuminate\Support\Str::limit($item['userId'], 16) }}</span>
+                                    @else
+                                        <span class="small" style="color:var(--qomer-text-muted);">Anónimo</span>
+                                    @endif
+                                </td>
                                 <td class="py-3">
                                     <span class="badge" style="background:rgba(100,116,139,.15);color:#94a3b8;border:1px solid rgba(100,116,139,.3);font-family:monospace;">{{ $item['machineId'] ?? 'N/A' }}</span>
                                 </td>
@@ -381,15 +396,37 @@
                         @elseif($type === 'redemptions')
                             @php
                                 $redDate = 'N/A';
-                                $rawRed = $item['createdAt'] ?? null;
+                                $rawRed = $item['timestamp'] ?? ($item['createdAt'] ?? null);
                                 if ($rawRed) {
-                                    $redDate = is_numeric($rawRed) ? date('d/m/Y H:i', (int)$rawRed) : date('d/m/Y H:i', strtotime((string)$rawRed));
+                                    $num = is_numeric($rawRed) ? (int)$rawRed : strtotime((string)$rawRed);
+                                    if ($num > 10000000000) $num = (int)($num / 1000);
+                                    if ($num > 0) $redDate = date('d/m/Y H:i', $num);
                                 }
                                 $st = strtoupper($item['status'] ?? 'PENDING');
                             @endphp
                             <tr class="qomer-table-row" style="border-bottom:1px solid var(--qomer-border);">
-                                <td class="ps-4 py-3 font-mono small" style="color:var(--qomer-text-muted);">{{ \Illuminate\Support\Str::limit($item['id'] ?? '', 10) }}</td>
-                                <td class="py-3 small" style="color:var(--qomer-text-muted);">{{ $item['userId'] ?? 'N/A' }}</td>
+                                <td class="ps-4 py-3 font-mono small" style="color:var(--qomer-text-muted);">
+                                    <div>{{ $item['redemptionCode'] ?? ($item['id'] ?? '') }}</div>
+                                    @if(!empty($item['redemptionCode']) && !empty($item['id']) && $item['redemptionCode'] !== $item['id'])
+                                        <div class="text-xs" style="color:var(--qomer-text-muted);font-size:0.7rem;">ID: {{ \Illuminate\Support\Str::limit($item['id'], 10) }}</div>
+                                    @endif
+                                </td>
+                                <td class="py-3">
+                                    @if(!empty($item['userName']) && $item['userName'] !== 'N/A')
+                                        <div class="d-flex flex-column">
+                                            <span class="fw-semibold text-white small">{{ $item['userName'] }}</span>
+                                            @if(!empty($item['userEmail']))
+                                                <span class="text-xs" style="color:var(--qomer-text-muted); font-size: 0.72rem;">{{ $item['userEmail'] }}</span>
+                                            @elseif(!empty($item['userId']))
+                                                <span class="font-mono text-xs" style="color:var(--qomer-text-muted); font-size: 0.72rem;">{{ \Illuminate\Support\Str::limit($item['userId'], 14) }}</span>
+                                            @endif
+                                        </div>
+                                    @elseif(!empty($item['userId']) && $item['userId'] !== 'N/A')
+                                        <span class="small font-mono" style="color:var(--qomer-cyan);">{{ \Illuminate\Support\Str::limit($item['userId'], 16) }}</span>
+                                    @else
+                                        <span class="small" style="color:var(--qomer-text-muted);">N/A</span>
+                                    @endif
+                                </td>
                                 <td class="py-3 fw-semibold" style="color:var(--qomer-text);">{{ $item['rewardName'] ?? ($item['rewardId'] ?? 'Recompensa') }}</td>
                                 <td class="py-3 text-center fw-bold font-mono" style="color:#f87171;">-{{ number_format($item['ecoPoints'] ?? ($item['pointsCost'] ?? 0)) }}</td>
                                 <td class="py-3 text-center">

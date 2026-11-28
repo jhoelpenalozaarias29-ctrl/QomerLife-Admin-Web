@@ -65,8 +65,22 @@
                         <dt class="col-sm-4 py-2" style="color:var(--qomer-text-muted);">EcoPoints Canjeados</dt>
                         <dd class="col-sm-8 py-2 fw-bold font-mono fs-5" style="color:#f87171;">-{{ number_format((int)($redemption['ecoPoints'] ?? 0)) }} pts</dd>
 
-                        <dt class="col-sm-4 py-2" style="color:var(--qomer-text-muted);">Usuario ID</dt>
-                        <dd class="col-sm-8 py-2 font-mono small" style="color:var(--qomer-cyan);">{{ $redemption['userId'] ?? 'N/A' }}</dd>
+                        <dt class="col-sm-4 py-2" style="color:var(--qomer-text-muted);">Usuario</dt>
+                        <dd class="col-sm-8 py-2">
+                            @if(!empty($user))
+                                <div class="d-flex flex-column">
+                                    <span class="fw-semibold text-white">{{ $user->name ?: 'Usuario' }}</span>
+                                    @if(!empty($user->email))
+                                        <span class="text-xs" style="color:var(--qomer-text-muted);font-size:0.8rem;">{{ $user->email }}</span>
+                                    @endif
+                                    <span class="font-mono text-xs" style="color:var(--qomer-cyan);font-size:0.75rem;">UID: {{ $user->uid }}</span>
+                                </div>
+                            @elseif(!empty($redemption['userId']) && $redemption['userId'] !== 'N/A')
+                                <span class="font-mono small" style="color:var(--qomer-cyan);">{{ $redemption['userId'] }}</span>
+                            @else
+                                <span style="color:var(--qomer-text-muted);">N/A</span>
+                            @endif
+                        </dd>
 
                         <dt class="col-sm-4 py-2" style="color:var(--qomer-text-muted);">ID Transacción / Canje</dt>
                         <dd class="col-sm-8 py-2 font-mono small" style="color:var(--qomer-text-muted);">{{ $redId }}</dd>

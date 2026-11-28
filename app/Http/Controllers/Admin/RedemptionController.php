@@ -6,14 +6,37 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Repositories\Contracts\RedemptionRepositoryInterface;
 use App\Repositories\Contracts\AuditLogRepositoryInterface;
+use App\Repositories\Contracts\UserRepositoryInterface;
 use Illuminate\Support\Facades\Log;
 
 class RedemptionController extends Controller
 {
     public function __construct(
         private readonly RedemptionRepositoryInterface $redemptionRepository,
-        private readonly AuditLogRepositoryInterface $auditLogRepository
+        private readonly AuditLogRepositoryInterface $auditLogRepository,
+        private readonly UserRepositoryInterface $userRepository
     ) {
+    }
+
+    private function getUserMap(): array
+    {
+        $map = [];
+        try {
+            foreach ($this->userRepository->all() as $u) {
+                $name = trim($u->name ?? '');
+                $email = trim($u->email ?? '');
+                if ($name === '' && $email !== '') {
+                    $name = explode('@', $email)[0];
+                }
+                $map[$u->uid] = [
+                    'name'  => $name !== '' ? $name : 'Usuario',
+                    'email' => $email,
+                ];
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Error loading user map in RedemptionController: ' . $e->getMessage());
+        }
+        return $map;
     }
 
     public function index(Request $request)
@@ -25,10 +48,11 @@ class RedemptionController extends Controller
         $dateTo = $request->query('date_to');
 
         try {
+            $userMap = $this->getUserMap();
             $all = $this->redemptionRepository->all();
 
             // Normalizar datos de cada canje (compatibilidad con Android y web)
-            $normalized = array_map(function ($r) {
+            $normalized = array_map(function ($r) use ($userMap) {
                 $rawTs = $r['timestamp'] ?? ($r['createdAt'] ?? null);
                 $ts = $this->extractTimestamp($rawTs);
 
@@ -41,6 +65,15 @@ class RedemptionController extends Controller
                 $r['rawStatus'] = $r['status'] ?? 'PENDING';
                 $r['status'] = $st;
 
+                $uid = $r['userId'] ?? null;
+                if ($uid && isset($userMap[$uid])) {
+                    $r['userName']  = $userMap[$uid]['name'];
+                    $r['userEmail'] = $userMap[$uid]['email'];
+                } else {
+                    $r['userName']  = $uid ? 'Usuario (' . substr($uid, 0, 8) . '...)' : 'N/A';
+                    $r['userEmail'] = '';
+                }
+
                 return $r;
             }, $all);
 
@@ -50,6 +83,8 @@ class RedemptionController extends Controller
                 $normalized = array_filter($normalized, function ($r) use ($searchLower) {
                     return str_contains(strtolower($r['id'] ?? ''), $searchLower)
                         || str_contains(strtolower($r['userId'] ?? ''), $searchLower)
+                        || str_contains(strtolower($r['userName'] ?? ''), $searchLower)
+                        || str_contains(strtolower($r['userEmail'] ?? ''), $searchLower)
                         || str_contains(strtolower($r['redemptionCode'] ?? ''), $searchLower)
                         || str_contains(strtolower($r['rewardName'] ?? ''), $searchLower);
                 });
@@ -138,6 +173,15 @@ class RedemptionController extends Controller
             $redemption['ecoPoints'] = (int)($redemption['pointsSpent'] ?? ($redemption['ecoPoints'] ?? ($redemption['pointsCost'] ?? 0)));
             $redemption['redemptionCode'] = $redemption['redemptionCode'] ?? ($redemption['code'] ?? ($redemption['id'] ?? 'N/A'));
 
+            $user = null;
+            if (!empty($redemption['userId'])) {
+                try {
+                    $user = $this->userRepository->findByUid($redemption['userId']);
+                } catch (\Throwable $e) {
+                    // Ignore
+                }
+            }
+
         } catch (\Throwable $e) {
             Log::error('Error fetching redemption: ' . $e->getMessage());
             abort(404, 'Redemption not found');
@@ -149,7 +193,8 @@ class RedemptionController extends Controller
                 'Redemptions' => route('admin.redemptions.index'),
                 'Redemption Details' => null
             ],
-            'redemption' => $redemption
+            'redemption' => $redemption,
+            'user'       => $user,
         ]);
     }
 

@@ -8,6 +8,7 @@ use App\Repositories\Contracts\TransactionRepositoryInterface;
 use App\Repositories\Contracts\UserRepositoryInterface;
 use App\Services\Export\CsvExportService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 
 class ReportController extends Controller
 {
@@ -17,6 +18,27 @@ class ReportController extends Controller
         private readonly RedemptionRepositoryInterface $redemptions,
         private readonly CsvExportService $csvExportService,
     ) {
+    }
+
+    private function getUserMap(): array
+    {
+        $map = [];
+        try {
+            foreach ($this->users->all() as $u) {
+                $name = trim($u->name ?? '');
+                $email = trim($u->email ?? '');
+                if ($name === '' && $email !== '') {
+                    $name = explode('@', $email)[0];
+                }
+                $map[$u->uid] = [
+                    'name'  => $name !== '' ? $name : 'Usuario',
+                    'email' => $email,
+                ];
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Error loading user map in ReportController: ' . $e->getMessage());
+        }
+        return $map;
     }
 
     public function index(Request $request)
@@ -37,15 +59,31 @@ class ReportController extends Controller
         $kpis = [];
 
         if ($type === 'transactions') {
+            $userMap = $this->getUserMap();
             $all = $this->transactions->all();
 
-            // Filtro por búsqueda
+            // Enriquecer con datos de usuario
+            $all = array_map(function ($tx) use ($userMap) {
+                $uid = $tx['userId'] ?? null;
+                if ($uid && isset($userMap[$uid])) {
+                    $tx['userName']  = $userMap[$uid]['name'];
+                    $tx['userEmail'] = $userMap[$uid]['email'];
+                } else {
+                    $tx['userName']  = $uid ? 'Usuario (' . substr($uid, 0, 8) . '...)' : 'Anónimo';
+                    $tx['userEmail'] = '';
+                }
+                return $tx;
+            }, $all);
+
+            // Filtro por búsqueda rápida
             if ($search !== '') {
                 $searchLower = strtolower($search);
                 $all = array_filter($all, function ($tx) use ($searchLower) {
-                    return str_contains(strtolower($tx['token'] ?? ''), $searchLower)
-                        || str_contains(strtolower($tx['id'] ?? ''), $searchLower)
-                        || str_contains(strtolower($tx['userId'] ?? ''), $searchLower)
+                    return str_contains(strtolower($tx['token']     ?? ''), $searchLower)
+                        || str_contains(strtolower($tx['id']        ?? ''), $searchLower)
+                        || str_contains(strtolower($tx['userId']    ?? ''), $searchLower)
+                        || str_contains(strtolower($tx['userName']  ?? ''), $searchLower)
+                        || str_contains(strtolower($tx['userEmail'] ?? ''), $searchLower)
                         || str_contains(strtolower($tx['machineId'] ?? ''), $searchLower);
                 });
             }
@@ -118,7 +156,7 @@ class ReportController extends Controller
                 });
             }
 
-            // Filtro por fecha de creación o último login si hay rango
+            // Filtro por rango de fechas
             if ($dateFrom || $dateTo) {
                 $fromTs = $dateFrom ? strtotime($dateFrom . ' 00:00:00') : 0;
                 $toTs = $dateTo ? strtotime($dateTo . ' 23:59:59') : PHP_INT_MAX;
@@ -153,7 +191,24 @@ class ReportController extends Controller
             ];
 
         } elseif ($type === 'redemptions') {
+            $userMap = $this->getUserMap();
             $all = $this->redemptions->all();
+
+            // Enriquecer con datos legibles de usuario y normalizar
+            $all = array_map(function ($r) use ($userMap) {
+                $uid = $r['userId'] ?? null;
+                if ($uid && isset($userMap[$uid])) {
+                    $r['userName']  = $userMap[$uid]['name'];
+                    $r['userEmail'] = $userMap[$uid]['email'];
+                } else {
+                    $r['userName']  = $uid ? 'Usuario (' . substr($uid, 0, 8) . '...)' : 'N/A';
+                    $r['userEmail'] = '';
+                }
+                $r['rewardName']     = $r['incentiveTitle'] ?? ($r['rewardName'] ?? ($r['incentiveId'] ?? ($r['rewardId'] ?? 'Recompensa')));
+                $r['ecoPoints']      = (int)($r['pointsSpent'] ?? ($r['ecoPoints'] ?? ($r['pointsCost'] ?? 0)));
+                $r['redemptionCode'] = $r['redemptionCode'] ?? ($r['code'] ?? ($r['id'] ?? 'N/A'));
+                return $r;
+            }, $all);
 
             // Filtro por búsqueda
             if ($search !== '') {
@@ -161,14 +216,27 @@ class ReportController extends Controller
                 $all = array_filter($all, function ($r) use ($searchLower) {
                     return str_contains(strtolower($r['id'] ?? ''), $searchLower)
                         || str_contains(strtolower($r['userId'] ?? ''), $searchLower)
-                        || str_contains(strtolower($r['incentiveTitle'] ?? ($r['rewardName'] ?? ($r['rewardId'] ?? ''))), $searchLower);
+                        || str_contains(strtolower($r['userName'] ?? ''), $searchLower)
+                        || str_contains(strtolower($r['userEmail'] ?? ''), $searchLower)
+                        || str_contains(strtolower($r['redemptionCode'] ?? ''), $searchLower)
+                        || str_contains(strtolower($r['rewardName'] ?? ''), $searchLower);
                 });
             }
 
             // Filtro por estado
             if ($status !== '') {
                 $all = array_filter($all, function ($r) use ($status) {
-                    return strtoupper($r['status'] ?? 'PENDING') === $status;
+                    $st = strtoupper($r['status'] ?? 'PENDING');
+                    if ($status === 'PENDING') {
+                        return in_array($st, ['PENDING', 'ACTIVO']);
+                    }
+                    if ($status === 'APPROVED') {
+                        return in_array($st, ['APPROVED', 'CANJEADO']);
+                    }
+                    if ($status === 'REJECTED') {
+                        return $st === 'REJECTED';
+                    }
+                    return $st === $status;
                 });
             }
 
@@ -193,10 +261,10 @@ class ReportController extends Controller
             $pendingCount = 0;
             $approvedCount = 0;
             foreach ($items as $r) {
-                $redeemedPoints += (int)($r['pointsSpent'] ?? ($r['ecoPoints'] ?? ($r['pointsCost'] ?? 0)));
+                $redeemedPoints += (int)($r['ecoPoints'] ?? 0);
                 $st = strtoupper($r['status'] ?? 'PENDING');
-                if ($st === 'PENDING') $pendingCount++;
-                if ($st === 'APPROVED') $approvedCount++;
+                if (in_array($st, ['PENDING', 'ACTIVO'])) $pendingCount++;
+                if (in_array($st, ['APPROVED', 'CANJEADO'])) $approvedCount++;
             }
 
             $kpis = [
@@ -284,14 +352,29 @@ class ReportController extends Controller
         $dateFrom = $request->query('date_from');
         $dateTo = $request->query('date_to');
 
+        $userMap = $this->getUserMap();
         $allTransactions = $this->transactions->all();
+
+        $allTransactions = array_map(function ($tx) use ($userMap) {
+            $uid = $tx['userId'] ?? null;
+            if ($uid && isset($userMap[$uid])) {
+                $tx['userName']  = $userMap[$uid]['name'];
+                $tx['userEmail'] = $userMap[$uid]['email'];
+            } else {
+                $tx['userName']  = $uid ? 'Usuario (' . substr($uid, 0, 8) . '...)' : 'Anónimo';
+                $tx['userEmail'] = '';
+            }
+            return $tx;
+        }, $allTransactions);
 
         if ($search !== '') {
             $searchLower = strtolower($search);
             $allTransactions = array_filter($allTransactions, function ($tx) use ($searchLower) {
-                return str_contains(strtolower($tx['token'] ?? ''), $searchLower)
-                    || str_contains(strtolower($tx['id'] ?? ''), $searchLower)
-                    || str_contains(strtolower($tx['userId'] ?? ''), $searchLower)
+                return str_contains(strtolower($tx['token']     ?? ''), $searchLower)
+                    || str_contains(strtolower($tx['id']        ?? ''), $searchLower)
+                    || str_contains(strtolower($tx['userId']    ?? ''), $searchLower)
+                    || str_contains(strtolower($tx['userName']  ?? ''), $searchLower)
+                    || str_contains(strtolower($tx['userEmail'] ?? ''), $searchLower)
                     || str_contains(strtolower($tx['machineId'] ?? ''), $searchLower);
             });
         }
@@ -313,7 +396,7 @@ class ReportController extends Controller
         usort($allTransactions, fn($a, $b) => $this->extractTimestamp($b['fechaCreacion'] ?? $b['timestamp'] ?? ($b['createdAt'] ?? null))
             <=> $this->extractTimestamp($a['fechaCreacion'] ?? $a['timestamp'] ?? ($a['createdAt'] ?? null)));
 
-        $headers = ['ID / Token', 'Usuario ID', 'Material', 'Botellas PET', 'Latas Aluminio', 'EcoPoints Otorgados', 'Máquina ID', 'Estado', 'Fecha'];
+        $headers = ['ID / Token', 'Usuario', 'Email', 'Usuario UID', 'Material', 'Botellas PET', 'Latas Aluminio', 'EcoPoints Otorgados', 'Máquina ID', 'Estado', 'Fecha'];
         $rows = [];
 
         foreach ($allTransactions as $tx) {
@@ -325,7 +408,9 @@ class ReportController extends Controller
 
             $rows[] = [
                 $tx['token'] ?? ($tx['id'] ?? ''),
-                $tx['userId'] ?? 'Anónimo',
+                $tx['userName'] ?? 'Anónimo',
+                $tx['userEmail'] ?? '',
+                $tx['userId'] ?? '',
                 $tx['material'] ?? 'PET',
                 $tx['plasticBottlesCount'] ?? ($tx['bottles'] ?? 0),
                 $tx['aluminumCansCount'] ?? ($tx['cans'] ?? 0),
@@ -348,14 +433,33 @@ class ReportController extends Controller
         $dateFrom = $request->query('date_from');
         $dateTo = $request->query('date_to');
 
+        $userMap = $this->getUserMap();
         $allRedemptions = $this->redemptions->all();
+
+        $allRedemptions = array_map(function ($r) use ($userMap) {
+            $uid = $r['userId'] ?? null;
+            if ($uid && isset($userMap[$uid])) {
+                $r['userName']  = $userMap[$uid]['name'];
+                $r['userEmail'] = $userMap[$uid]['email'];
+            } else {
+                $r['userName']  = $uid ? 'Usuario (' . substr($uid, 0, 8) . '...)' : 'N/A';
+                $r['userEmail'] = '';
+            }
+            $r['rewardName']     = $r['incentiveTitle'] ?? ($r['rewardName'] ?? ($r['incentiveId'] ?? ($r['rewardId'] ?? 'Recompensa')));
+            $r['ecoPoints']      = (int)($r['pointsSpent'] ?? ($r['ecoPoints'] ?? ($r['pointsCost'] ?? 0)));
+            $r['redemptionCode'] = $r['redemptionCode'] ?? ($r['code'] ?? ($r['id'] ?? 'N/A'));
+            return $r;
+        }, $allRedemptions);
 
         if ($search !== '') {
             $searchLower = strtolower($search);
             $allRedemptions = array_filter($allRedemptions, function ($r) use ($searchLower) {
                 return str_contains(strtolower($r['id'] ?? ''), $searchLower)
                     || str_contains(strtolower($r['userId'] ?? ''), $searchLower)
-                    || str_contains(strtolower($r['incentiveTitle'] ?? ($r['rewardName'] ?? ($r['rewardId'] ?? ''))), $searchLower);
+                    || str_contains(strtolower($r['userName'] ?? ''), $searchLower)
+                    || str_contains(strtolower($r['userEmail'] ?? ''), $searchLower)
+                    || str_contains(strtolower($r['redemptionCode'] ?? ''), $searchLower)
+                    || str_contains(strtolower($r['rewardName'] ?? ''), $searchLower);
             });
         }
 
@@ -376,7 +480,7 @@ class ReportController extends Controller
         usort($allRedemptions, fn($a, $b) => $this->extractTimestamp($b['timestamp'] ?? ($b['createdAt'] ?? null))
             <=> $this->extractTimestamp($a['timestamp'] ?? ($a['createdAt'] ?? null)));
 
-        $headers = ['ID Canje', 'Usuario ID', 'Recompensa', 'EcoPoints Canjeados', 'Estado', 'Fecha'];
+        $headers = ['ID Canje', 'Código Cupón', 'Usuario', 'Email', 'Usuario UID', 'Recompensa', 'EcoPoints Canjeados', 'Estado', 'Fecha'];
         $rows = [];
 
         foreach ($allRedemptions as $redemption) {
@@ -388,9 +492,12 @@ class ReportController extends Controller
 
             $rows[] = [
                 $redemption['id'] ?? '',
+                $redemption['redemptionCode'] ?? '',
+                $redemption['userName'] ?? '',
+                $redemption['userEmail'] ?? '',
                 $redemption['userId'] ?? '',
-                $redemption['incentiveTitle'] ?? ($redemption['rewardName'] ?? ($redemption['rewardId'] ?? 'Recompensa')),
-                $redemption['pointsSpent'] ?? ($redemption['ecoPoints'] ?? ($redemption['pointsCost'] ?? 0)),
+                $redemption['rewardName'] ?? 'Recompensa',
+                $redemption['ecoPoints'] ?? 0,
                 $redemption['status'] ?? 'PENDING',
                 $dateStr,
             ];
@@ -416,4 +523,3 @@ class ReportController extends Controller
         return strtotime((string)$val) ?: 0;
     }
 }
-

@@ -155,9 +155,20 @@
 
                         {{-- Usuario --}}
                         <td class="py-3">
-                            <span class="small font-mono" style="color:var(--qomer-cyan);">
-                                {{ \Illuminate\Support\Str::limit($redemption['userId'] ?? 'N/A', 18) }}
-                            </span>
+                            @if(!empty($redemption['userName']) && $redemption['userName'] !== 'N/A')
+                                <div class="d-flex flex-column">
+                                    <span class="fw-semibold text-white small">{{ $redemption['userName'] }}</span>
+                                    @if(!empty($redemption['userEmail']))
+                                        <span class="text-xs" style="color:var(--qomer-text-muted); font-size: 0.72rem;">{{ $redemption['userEmail'] }}</span>
+                                    @elseif(!empty($redemption['userId']))
+                                        <span class="font-mono text-xs" style="color:var(--qomer-text-muted); font-size: 0.72rem;">{{ \Illuminate\Support\Str::limit($redemption['userId'], 14) }}</span>
+                                    @endif
+                                </div>
+                            @elseif(!empty($redemption['userId']) && $redemption['userId'] !== 'N/A')
+                                <span class="small font-mono" style="color:var(--qomer-cyan);">{{ \Illuminate\Support\Str::limit($redemption['userId'], 16) }}</span>
+                            @else
+                                <span class="small" style="color:var(--qomer-text-muted);">N/A</span>
+                            @endif
                         </td>
 
                         {{-- Bono / Recompensa --}}

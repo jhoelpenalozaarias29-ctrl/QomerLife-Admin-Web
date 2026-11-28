@@ -5,13 +5,36 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Repositories\Contracts\TransactionRepositoryInterface;
+use App\Repositories\Contracts\UserRepositoryInterface;
 use Illuminate\Support\Facades\Log;
 
 class TransactionController extends Controller
 {
     public function __construct(
-        private readonly TransactionRepositoryInterface $transactionRepository
+        private readonly TransactionRepositoryInterface $transactionRepository,
+        private readonly UserRepositoryInterface $userRepository
     ) {
+    }
+
+    private function getUserMap(): array
+    {
+        $map = [];
+        try {
+            foreach ($this->userRepository->all() as $u) {
+                $name = trim($u->name ?? '');
+                $email = trim($u->email ?? '');
+                if ($name === '' && $email !== '') {
+                    $name = explode('@', $email)[0];
+                }
+                $map[$u->uid] = [
+                    'name'  => $name !== '' ? $name : 'Usuario',
+                    'email' => $email,
+                ];
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Error loading user map in TransactionController: ' . $e->getMessage());
+        }
+        return $map;
     }
 
     public function index(Request $request)
@@ -23,14 +46,31 @@ class TransactionController extends Controller
         $dateTo   = $request->query('date_to');
 
         try {
+            $userMap = $this->getUserMap();
             $all = $this->transactionRepository->all();
 
+            // Enriquecer transacciones con nombre y email del usuario
+            $all = array_map(function ($tx) use ($userMap) {
+                $uid = $tx['userId'] ?? null;
+                if ($uid && isset($userMap[$uid])) {
+                    $tx['userName']  = $userMap[$uid]['name'];
+                    $tx['userEmail'] = $userMap[$uid]['email'];
+                } else {
+                    $tx['userName']  = $uid ? 'Usuario (' . substr($uid, 0, 8) . '...)' : 'Anónimo';
+                    $tx['userEmail'] = '';
+                }
+                return $tx;
+            }, $all);
+
+            // Filtro por búsqueda rápida
             if ($search !== '') {
                 $searchLower = strtolower($search);
                 $all = array_filter($all, function ($tx) use ($searchLower) {
                     return str_contains(strtolower($tx['token']     ?? ''), $searchLower)
                         || str_contains(strtolower($tx['id']        ?? ''), $searchLower)
                         || str_contains(strtolower($tx['userId']    ?? ''), $searchLower)
+                        || str_contains(strtolower($tx['userName']  ?? ''), $searchLower)
+                        || str_contains(strtolower($tx['userEmail'] ?? ''), $searchLower)
                         || str_contains(strtolower($tx['machineId'] ?? ''), $searchLower);
                 });
             }
@@ -100,6 +140,15 @@ class TransactionController extends Controller
             if (!$transaction) {
                 abort(404, 'Transaction not found');
             }
+
+            $user = null;
+            if (!empty($transaction['userId'])) {
+                try {
+                    $user = $this->userRepository->findByUid($transaction['userId']);
+                } catch (\Throwable $e) {
+                    // Ignore
+                }
+            }
         } catch (\Exception $e) {
             Log::error('Error fetching transaction: ' . $e->getMessage());
             abort(404, 'Transaction not found');
@@ -108,10 +157,11 @@ class TransactionController extends Controller
         return view('admin.transactions.show', [
             'breadcrumbs' => [
                 'Dashboard' => route('admin.dashboard'),
-                'Transactions' => route('admin.transactions.index'),
-                'Transaction Details' => null
+                'Transacciones' => route('admin.transactions.index'),
+                'Detalle' => null
             ],
-            'transaction' => $transaction
+            'transaction' => $transaction,
+            'user'        => $user
         ]);
     }
 }

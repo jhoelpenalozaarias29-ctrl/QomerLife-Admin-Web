@@ -46,8 +46,22 @@
                 <dt class="col-sm-3 py-2" style="color:var(--qomer-text-muted);">ID Completo</dt>
                 <dd class="col-sm-9 py-2 font-mono small" style="color:var(--qomer-text);">{{ $transaction['id'] ?? 'N/A' }}</dd>
 
-                <dt class="col-sm-3 py-2" style="color:var(--qomer-text-muted);">Usuario ID</dt>
-                <dd class="col-sm-9 py-2 font-mono small" style="color:var(--qomer-cyan);">{{ $transaction['userId'] ?? 'N/A' }}</dd>
+                <dt class="col-sm-3 py-2" style="color:var(--qomer-text-muted);">Usuario</dt>
+                <dd class="col-sm-9 py-2">
+                    @if(!empty($user))
+                        <div class="d-flex flex-column">
+                            <span class="fw-semibold text-white">{{ $user->name ?: 'Usuario' }}</span>
+                            @if(!empty($user->email))
+                                <span class="text-xs" style="color:var(--qomer-text-muted);font-size:0.8rem;">{{ $user->email }}</span>
+                            @endif
+                            <span class="font-mono text-xs" style="color:var(--qomer-cyan);font-size:0.75rem;">UID: {{ $user->uid }}</span>
+                        </div>
+                    @elseif(!empty($transaction['userId']) && $transaction['userId'] !== 'Anónimo')
+                        <span class="font-mono small" style="color:var(--qomer-cyan);">{{ $transaction['userId'] }}</span>
+                    @else
+                        <span style="color:var(--qomer-text-muted);">Anónimo</span>
+                    @endif
+                </dd>
 
                 <dt class="col-sm-3 py-2" style="color:var(--qomer-text-muted);">Tipo / Material</dt>
                 <dd class="col-sm-9 py-2">
