@@ -12,7 +12,7 @@
                 <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--qomer-emerald)" stroke-width="2" class="me-2" style="vertical-align:-4px"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M4.93 4.93a10 10 0 0 0 0 14.14"/><path d="M20.66 2.34a16 16 0 0 1 0 19.32"/><path d="M3.34 2.34a16 16 0 0 0 0 19.32"/></svg>
                 Configuración del Sistema
             </h1>
-            <p class="small mb-0" style="color:var(--qomer-text-muted);">Ajustes generales, valoración económica de materiales y gestión de productos de Q'omer Life.</p>
+            <p class="small mb-0" style="color:var(--qomer-text-muted);">Ajustes generales, valores de compra/venta por kilo de materiales y gestión de productos de Q'omer Life.</p>
         </div>
     </div>
 
@@ -47,24 +47,78 @@
         </div>
     @endif
 
+    {{-- TARJETAS KPI: VISUALIZACIÓN EN TIEMPO REAL DE LOS VALORES ACTUALES POR KILO --}}
+    <div class="row g-3 mb-4">
+        <div class="col-md-4">
+            <div class="card-stat p-3 position-relative overflow-hidden" style="border-left: 4px solid var(--qomer-emerald); background: var(--qomer-surface-elevated);">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <span class="text-xs fw-bold text-uppercase" style="color:var(--qomer-text-muted);letter-spacing:.08em;">Valor Actual Plástico PET</span>
+                    <span class="badge-emerald" style="font-size:0.7rem;">Vigente</span>
+                </div>
+                <div class="d-flex align-items-baseline gap-2">
+                    <span class="h2 mb-0 fw-bold font-mono" style="color:var(--qomer-emerald);">Bs {{ number_format((float)($settings['precioKiloPet'] ?? 3.00), 2) }}</span>
+                    <span class="small fw-semibold" style="color:var(--qomer-text-muted);">/ kilogramo</span>
+                </div>
+                <div class="text-xs mt-2" style="color:var(--qomer-text-muted);">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="me-1"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                    Precio base aplicado a botellas y envases PET
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card-stat p-3 position-relative overflow-hidden" style="border-left: 4px solid var(--qomer-cyan); background: var(--qomer-surface-elevated);">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <span class="text-xs fw-bold text-uppercase" style="color:var(--qomer-text-muted);letter-spacing:.08em;">Valor Actual Aluminio</span>
+                    <span class="badge-cyan" style="font-size:0.7rem;">Vigente</span>
+                </div>
+                <div class="d-flex align-items-baseline gap-2">
+                    <span class="h2 mb-0 fw-bold font-mono" style="color:var(--qomer-cyan);">Bs {{ number_format((float)($settings['precioKiloAluminio'] ?? 27.00), 2) }}</span>
+                    <span class="small fw-semibold" style="color:var(--qomer-text-muted);">/ kilogramo</span>
+                </div>
+                <div class="text-xs mt-2" style="color:var(--qomer-text-muted);">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="me-1"><circle cx="12" cy="12" r="10"/></svg>
+                    Precio base aplicado a latas y envases de aluminio
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card-stat p-3 position-relative overflow-hidden" style="border-left: 4px solid var(--qomer-amber); background: var(--qomer-surface-elevated);">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <span class="text-xs fw-bold text-uppercase" style="color:var(--qomer-text-muted);letter-spacing:.08em;">Factor de Conversión</span>
+                    <span class="badge" style="background:rgba(245,158,11,.15);color:var(--qomer-amber);border:1px solid rgba(245,158,11,.3);font-size:0.7rem;">Equivalencia</span>
+                </div>
+                <div class="d-flex align-items-baseline gap-2">
+                    <span class="h2 mb-0 fw-bold font-mono" style="color:var(--qomer-amber);">{{ number_format((float)($settings['factorConversion'] ?? 100), 0) }} pts</span>
+                    <span class="small fw-semibold" style="color:var(--qomer-text-muted);">/ 1 Boliviano</span>
+                </div>
+                <div class="text-xs mt-2" style="color:var(--qomer-text-muted);">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="me-1"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                    EcoPoints otorgados por cada Bs 1 de valor comercial
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div class="row g-4">
         <div class="col-lg-8">
 
-            {{-- 1. VALORACIÓN ECONÓMICA DE MATERIALES RECICLABLES --}}
+            {{-- 1. APARTADO DE EDICIÓN: ACTUALIZAR VALORES DE VENTA POR KILO --}}
             <div class="card-stat p-0 overflow-hidden mb-4" style="border:1px solid rgba(0,199,129,.35);">
                 <div class="px-4 py-3 d-flex justify-content-between align-items-center" style="border-bottom:1px solid var(--qomer-border);background:var(--qomer-surface-elevated);">
                     <span class="fw-semibold" style="color:var(--qomer-text);">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--qomer-emerald)" stroke-width="2" class="me-2"><circle cx="12" cy="12" r="10"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><line x1="12" y1="6" x2="12" y2="18"/></svg>
-                        Valoración Económica de Materiales Reciclables
+                        Edición y Actualización de Valores de Venta por Kilo
                     </span>
                     <span class="badge" style="background:rgba(0,199,129,.15);color:var(--qomer-emerald);border:1px solid rgba(0,199,129,.3);">
-                        Cálculo Automático
+                        Modificación en Tiempo Real
                     </span>
                 </div>
                 <div class="p-4">
                     <p class="small mb-4" style="color:var(--qomer-text-muted);">
-                        Configura el precio oficial de compra por kilogramo de cada material reciclable y el factor de conversión.
-                        Al actualizar estos valores, los EcoPoints de todos los productos configurados se recalcularán automáticamente para las operaciones futuras.
+                        Como administrador puedes modificar en cualquier momento los valores de compra y venta por kilo de los materiales reciclables.
+                        Al hacer clic en el botón <strong>«Actualizar Valores de Venta por Kilo»</strong>, el sistema guardará los nuevos precios, actualizará los indicadores vigentes y recalculará automáticamente los EcoPoints de todos los productos configurados para las operaciones futuras.
                     </p>
 
                     <form action="{{ route('admin.settings.pricing') }}" method="POST">
@@ -83,7 +137,7 @@
                                            value="{{ old('precioKiloPet', $settings['precioKiloPet'] ?? 3.00) }}" required>
                                 </div>
                                 <div class="form-text" style="color:var(--qomer-text-muted);font-size:0.75rem;">
-                                    Valor de referencia por kilogramo de PET.
+                                    Precio oficial por kg de PET.
                                 </div>
                             </div>
 
@@ -98,7 +152,7 @@
                                            value="{{ old('precioKiloAluminio', $settings['precioKiloAluminio'] ?? 27.00) }}" required>
                                 </div>
                                 <div class="form-text" style="color:var(--qomer-text-muted);font-size:0.75rem;">
-                                    Valor de referencia por kilogramo de aluminio.
+                                    Precio oficial por kg de aluminio.
                                 </div>
                             </div>
 
@@ -113,7 +167,7 @@
                                            value="{{ old('factorConversion', $settings['factorConversion'] ?? 100) }}" required>
                                 </div>
                                 <div class="form-text" style="color:var(--qomer-text-muted);font-size:0.75rem;">
-                                    EcoPoints otorgados por cada 1 Boliviano comercial.
+                                    EcoPoints por cada Bs 1 comercial.
                                 </div>
                             </div>
                         </div>
@@ -127,15 +181,15 @@
                                 <strong class="text-white">{{ $settings['ultimaActualizacionPrecios'] ?? 'Valor inicial del sistema' }}</strong>
                             </div>
                             <div class="small" style="color:var(--qomer-text-muted);">
-                                Responsable:
+                                Administrador responsable:
                                 <strong class="text-white">{{ $settings['adminResponsablePrecios'] ?? 'Administrador Q\'omer' }}</strong>
                             </div>
                         </div>
 
                         <div class="d-flex justify-content-end">
-                            <button type="submit" class="btn btn-qomer px-4 py-2">
-                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="me-2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
-                                Guardar Precios y Recalcular Productos
+                            <button type="submit" class="btn btn-qomer px-4 py-2 fw-semibold">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="me-2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+                                Actualizar Valores de Venta por Kilo
                             </button>
                         </div>
                     </form>
