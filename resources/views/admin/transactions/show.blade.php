@@ -108,7 +108,7 @@
                 @endif
                 
                 @foreach($transaction as $key => $value)
-                    @if(!in_array($key, ['id', 'userId', 'type', 'material', 'plasticBottlesCount', 'aluminumCansCount', 'bottles', 'cans', 'ecoPoints', 'createdAt', 'fechaCreacion', 'status', 'estado', 'machineId', '_id']))
+                    @if(!in_array($key, ['id', 'userId', 'type', 'material', 'plasticBottlesCount', 'aluminumCansCount', 'bottles', 'cans', 'ecoPoints', 'createdAt', 'fechaCreacion', 'status', 'estado', 'machineId', '_id', 'detallesProductos', 'items']))
                         <dt class="col-sm-3 py-2" style="color:var(--qomer-text-muted);">{{ ucfirst($key) }}</dt>
                         <dd class="col-sm-9 py-2" style="color:var(--qomer-text);">
                             @if(is_array($value))
@@ -119,6 +119,63 @@
                         </dd>
                     @endif
                 @endforeach
+            </dl>
+
+            {{-- Desglose Económico de Productos Reciclados --}}
+            @php
+                $detalles = $transaction['detallesProductos'] ?? $transaction['items'] ?? [];
+            @endphp
+            @if(!empty($detalles) && is_array($detalles))
+                <div class="mt-4 pt-4" style="border-top:1px solid var(--qomer-border);">
+                    <h6 class="fw-semibold text-white mb-3 d-flex align-items-center">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--qomer-emerald)" stroke-width="2" class="me-2"><circle cx="12" cy="12" r="10"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><line x1="12" y1="6" x2="12" y2="18"/></svg>
+                        Desglose y Parámetros del Cálculo Económico
+                    </h6>
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0" style="background:var(--qomer-surface-elevated);border:1px solid var(--qomer-border);border-radius:10px;">
+                            <thead>
+                                <tr style="border-bottom:1px solid var(--qomer-border);">
+                                    <th class="ps-3 py-2 text-xs text-uppercase" style="color:var(--qomer-text-muted);">Envase / Código</th>
+                                    <th class="py-2 text-xs text-uppercase" style="color:var(--qomer-text-muted);">Material</th>
+                                    <th class="py-2 text-xs text-uppercase text-center" style="color:var(--qomer-text-muted);">Peso Utilizado</th>
+                                    <th class="py-2 text-xs text-uppercase text-center" style="color:var(--qomer-text-muted);">Precio/kg</th>
+                                    <th class="py-2 text-xs text-uppercase text-center" style="color:var(--qomer-text-muted);">Factor</th>
+                                    <th class="py-2 text-xs text-uppercase text-center" style="color:var(--qomer-text-muted);">Valor Comercial</th>
+                                    <th class="py-2 text-xs text-uppercase text-end pe-3" style="color:var(--qomer-text-muted);">EcoPoints</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach($detalles as $d)
+                                    <tr style="border-bottom:1px solid rgba(255,255,255,.05);">
+                                        <td class="ps-3 py-2">
+                                            <div class="fw-semibold text-white small">{{ $d['nombre'] ?? 'Producto' }}</div>
+                                            <div class="text-xs font-mono" style="color:var(--qomer-emerald);">{{ $d['codigoBarras'] ?? '' }}</div>
+                                        </td>
+                                        <td class="py-2 small">
+                                            <span class="badge" style="background:rgba(0,199,129,.15);color:var(--qomer-emerald);">{{ $d['material'] ?? 'PET' }}</span>
+                                        </td>
+                                        <td class="py-2 text-center font-mono small text-white">
+                                            {{ isset($d['pesoGramos']) ? number_format((float)$d['pesoGramos'], 1) . ' g' : '--' }}
+                                        </td>
+                                        <td class="py-2 text-center font-mono small text-white">
+                                            {{ isset($d['precioKiloAplicado']) ? 'Bs ' . number_format((float)$d['precioKiloAplicado'], 2) : '--' }}
+                                        </td>
+                                        <td class="py-2 text-center font-mono small" style="color:var(--qomer-amber);">
+                                            {{ $d['factorConversionAplicado'] ?? 100 }}
+                                        </td>
+                                        <td class="py-2 text-center font-mono small text-white">
+                                            {{ isset($d['valorComercial']) ? 'Bs ' . number_format((float)$d['valorComercial'], 4) : '--' }}
+                                        </td>
+                                        <td class="py-2 text-end pe-3 font-mono fw-bold" style="color:var(--qomer-amber);">
+                                            +{{ $d['ecoPoints'] ?? 0 }} pts
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            @endif
             </dl>
         </div>
     </div>

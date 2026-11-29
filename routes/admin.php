@@ -46,6 +46,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         // Settings
         Route::get('/settings', [SettingsController::class, 'index'])->name('settings.index');
         Route::put('/settings', [SettingsController::class, 'update'])->name('settings.update');
+        Route::put('/settings/pricing', [SettingsController::class, 'updatePricing'])->name('settings.pricing');
 
         // Products
         Route::post('/products', [\App\Http\Controllers\Admin\ProductController::class, 'store'])->name('products.store');

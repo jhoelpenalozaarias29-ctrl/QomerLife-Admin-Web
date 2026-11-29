@@ -12,11 +12,11 @@
                 <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--qomer-emerald)" stroke-width="2" class="me-2" style="vertical-align:-4px"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M4.93 4.93a10 10 0 0 0 0 14.14"/><path d="M20.66 2.34a16 16 0 0 1 0 19.32"/><path d="M3.34 2.34a16 16 0 0 0 0 19.32"/></svg>
                 Configuración del Sistema
             </h1>
-            <p class="small mb-0" style="color:var(--qomer-text-muted);">Ajustes generales y parámetros de reglas de negocio para Q'omer Life.</p>
+            <p class="small mb-0" style="color:var(--qomer-text-muted);">Ajustes generales, valoración económica de materiales y gestión de productos de Q'omer Life.</p>
         </div>
     </div>
 
-    {{-- Alerta de sesión (ya manejada en layout, pero por si acaso) --}}
+    {{-- Alertas de sesión --}}
     @if(session('success'))
         <div class="alert mb-4 p-3 rounded-3 d-flex align-items-center gap-3"
              style="background:rgba(0,199,129,.1);border:1px solid rgba(0,199,129,.35);color:var(--qomer-emerald);">
@@ -26,85 +26,134 @@
         </div>
     @endif
 
+    @if(session('error'))
+        <div class="alert mb-4 p-3 rounded-3 d-flex align-items-center gap-3"
+             style="background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.35);color:#f87171;">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            <span class="fw-semibold">{{ session('error') }}</span>
+            <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" style="filter:invert(.6);"></button>
+        </div>
+    @endif
+
+    @if($errors->any())
+        <div class="alert mb-4 p-3 rounded-3"
+             style="background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.35);color:#f87171;">
+            <div class="fw-bold mb-1">Por favor verifica los siguientes errores:</div>
+            <ul class="mb-0 small ps-3">
+                @foreach($errors->all() as $err)
+                    <li>{{ $err }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
     <div class="row g-4">
-        {{-- Formulario Principal --}}
         <div class="col-lg-8">
-            <div class="card-stat p-0 overflow-hidden mb-4">
-                <div class="px-4 py-3" style="border-bottom:1px solid var(--qomer-border);background:var(--qomer-surface-elevated);">
+
+            {{-- 1. VALORACIÓN ECONÓMICA DE MATERIALES RECICLABLES --}}
+            <div class="card-stat p-0 overflow-hidden mb-4" style="border:1px solid rgba(0,199,129,.35);">
+                <div class="px-4 py-3 d-flex justify-content-between align-items-center" style="border-bottom:1px solid var(--qomer-border);background:var(--qomer-surface-elevated);">
                     <span class="fw-semibold" style="color:var(--qomer-text);">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--qomer-emerald)" stroke-width="2" class="me-2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-                        Parámetros Generales
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--qomer-emerald)" stroke-width="2" class="me-2"><circle cx="12" cy="12" r="10"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><line x1="12" y1="6" x2="12" y2="18"/></svg>
+                        Valoración Económica de Materiales Reciclables
+                    </span>
+                    <span class="badge" style="background:rgba(0,199,129,.15);color:var(--qomer-emerald);border:1px solid rgba(0,199,129,.3);">
+                        Cálculo Automático
                     </span>
                 </div>
                 <div class="p-4">
-                    <form action="{{ route('admin.settings.update') }}" method="POST">
+                    <p class="small mb-4" style="color:var(--qomer-text-muted);">
+                        Configura el precio oficial de compra por kilogramo de cada material reciclable y el factor de conversión.
+                        Al actualizar estos valores, los EcoPoints de todos los productos configurados se recalcularán automáticamente para las operaciones futuras.
+                    </p>
+
+                    <form action="{{ route('admin.settings.pricing') }}" method="POST">
                         @csrf
                         @method('PUT')
 
-                        <h6 class="fw-semibold mb-4" style="color:var(--qomer-emerald);">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="me-2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-                            Restricciones y Sistema
-                        </h6>
+                        <div class="row g-3 mb-4">
+                            <div class="col-md-4">
+                                <label for="precioKiloPet" class="form-label small fw-semibold" style="color:var(--qomer-text-muted);">
+                                    Precio Plástico PET (Bs / kg)
+                                </label>
+                                <div class="input-group">
+                                    <span class="input-group-text" style="background:var(--qomer-surface-elevated);border-color:var(--qomer-border);color:var(--qomer-emerald);font-weight:bold;">Bs</span>
+                                    <input type="number" step="0.01" min="0.01" class="form-control qomer-input font-mono fw-bold"
+                                           id="precioKiloPet" name="precioKiloPet"
+                                           value="{{ old('precioKiloPet', $settings['precioKiloPet'] ?? 3.00) }}" required>
+                                </div>
+                                <div class="form-text" style="color:var(--qomer-text-muted);font-size:0.75rem;">
+                                    Valor de referencia por kilogramo de PET.
+                                </div>
+                            </div>
 
-                        <div class="mb-4">
-                            <label for="maxDailyTransactions" class="form-label small fw-semibold" style="color:var(--qomer-text-muted);">
-                                Máximo Transacciones Diarias por Usuario
-                            </label>
-                            <input type="number" class="form-control qomer-input" id="maxDailyTransactions"
-                                   name="maxDailyTransactions"
-                                   value="{{ old('maxDailyTransactions', $settings['maxDailyTransactions'] ?? 5) }}"
-                                   required>
-                            <div class="form-text mt-1" style="color:var(--qomer-text-muted);">
-                                Límite de veces que un usuario puede reciclar en un día para prevenir fraude.
+                            <div class="col-md-4">
+                                <label for="precioKiloAluminio" class="form-label small fw-semibold" style="color:var(--qomer-text-muted);">
+                                    Precio Aluminio / Lata (Bs / kg)
+                                </label>
+                                <div class="input-group">
+                                    <span class="input-group-text" style="background:var(--qomer-surface-elevated);border-color:var(--qomer-border);color:var(--qomer-cyan);font-weight:bold;">Bs</span>
+                                    <input type="number" step="0.01" min="0.01" class="form-control qomer-input font-mono fw-bold"
+                                           id="precioKiloAluminio" name="precioKiloAluminio"
+                                           value="{{ old('precioKiloAluminio', $settings['precioKiloAluminio'] ?? 27.00) }}" required>
+                                </div>
+                                <div class="form-text" style="color:var(--qomer-text-muted);font-size:0.75rem;">
+                                    Valor de referencia por kilogramo de aluminio.
+                                </div>
+                            </div>
+
+                            <div class="col-md-4">
+                                <label for="factorConversion" class="form-label small fw-semibold" style="color:var(--qomer-text-muted);">
+                                    Factor de Conversión (Pts / Bs)
+                                </label>
+                                <div class="input-group">
+                                    <span class="input-group-text" style="background:var(--qomer-surface-elevated);border-color:var(--qomer-border);color:var(--qomer-amber);font-weight:bold;">★</span>
+                                    <input type="number" step="1" min="1" class="form-control qomer-input font-mono fw-bold"
+                                           id="factorConversion" name="factorConversion"
+                                           value="{{ old('factorConversion', $settings['factorConversion'] ?? 100) }}" required>
+                                </div>
+                                <div class="form-text" style="color:var(--qomer-text-muted);font-size:0.75rem;">
+                                    EcoPoints otorgados por cada 1 Boliviano comercial.
+                                </div>
                             </div>
                         </div>
 
-                        <div class="mb-4">
-                            <label for="systemName" class="form-label small fw-semibold" style="color:var(--qomer-text-muted);">
-                                Nombre del Sistema
-                            </label>
-                            <input type="text" class="form-control qomer-input" id="systemName"
-                                   name="systemName"
-                                   value="{{ old('systemName', $settings['systemName'] ?? 'Q\'omer Life') }}"
-                                   required>
-                        </div>
-
-                        <div class="mb-5 p-4 rounded-3" style="background:var(--qomer-surface-elevated);border:1px solid var(--qomer-border);">
-                            <div class="d-flex align-items-center justify-content-between">
-                                <div>
-                                    <div class="fw-semibold mb-1" style="color:var(--qomer-text);">Sistema Activo (Permitir operaciones)</div>
-                                    <div class="small" style="color:var(--qomer-text-muted);">
-                                        Al desactivar, los usuarios no podrán realizar reciclajes ni canjes. Se mostrará modo mantenimiento en la app.
-                                    </div>
-                                </div>
-                                <div class="ms-3">
-                                    <div class="form-check form-switch mb-0">
-                                        <input class="form-check-input" type="checkbox" id="systemActive"
-                                               name="systemActive" value="1" role="switch"
-                                               {{ old('systemActive', $settings['systemActive'] ?? true) ? 'checked' : '' }}
-                                               style="width:3rem;height:1.5rem;cursor:pointer;">
-                                    </div>
-                                </div>
+                        {{-- Metadata de última actualización --}}
+                        <div class="p-3 rounded-3 mb-4 d-flex flex-wrap justify-content-between align-items-center gap-2"
+                             style="background:var(--qomer-surface-elevated);border:1px solid var(--qomer-border);">
+                            <div class="small" style="color:var(--qomer-text-muted);">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="me-1"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                                Última actualización:
+                                <strong class="text-white">{{ $settings['ultimaActualizacionPrecios'] ?? 'Valor inicial del sistema' }}</strong>
+                            </div>
+                            <div class="small" style="color:var(--qomer-text-muted);">
+                                Responsable:
+                                <strong class="text-white">{{ $settings['adminResponsablePrecios'] ?? 'Administrador Q\'omer' }}</strong>
                             </div>
                         </div>
 
                         <div class="d-flex justify-content-end">
-                            <button type="submit" class="btn btn-qomer px-5">
+                            <button type="submit" class="btn btn-qomer px-4 py-2">
                                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="me-2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
-                                Guardar Configuración
+                                Guardar Precios y Recalcular Productos
                             </button>
                         </div>
                     </form>
                 </div>
             </div>
 
-            {{-- Gestión de Productos --}}
-            <div class="card-stat p-0 overflow-hidden">
-                <div class="px-4 py-3 d-flex justify-content-between align-items-center" style="border-bottom:1px solid var(--qomer-border);background:var(--qomer-surface-elevated);">
-                    <span class="fw-semibold" style="color:var(--qomer-text);">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--qomer-cyan)" stroke-width="2" class="me-2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M3 9h18"/></svg>
-                        Gestión de Productos (Códigos de Barras)
-                    </span>
+            {{-- 2. GESTIÓN DE PRODUCTOS Y VALORACIÓN DE ECOPOINTS --}}
+            <div class="card-stat p-0 overflow-hidden mb-4">
+                <div class="px-4 py-3 d-flex flex-wrap justify-content-between align-items-center gap-2" style="border-bottom:1px solid var(--qomer-border);background:var(--qomer-surface-elevated);">
+                    <div>
+                        <span class="fw-semibold" style="color:var(--qomer-text);">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--qomer-cyan)" stroke-width="2" class="me-2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M3 9h18"/></svg>
+                            Gestión de Productos y Valoración de EcoPoints
+                        </span>
+                        <div class="text-xs mt-1" style="color:var(--qomer-text-muted);">
+                            Los puntos se calculan automáticamente según el peso promedio del envase y los precios de PET/Aluminio.
+                        </div>
+                    </div>
                     <button class="btn btn-sm btn-qomer" data-bs-toggle="modal" data-bs-target="#createProductModal">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="me-1"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
                         Añadir Producto
@@ -115,9 +164,11 @@
                         <thead>
                             <tr style="background:var(--qomer-surface-elevated);border-bottom:1px solid var(--qomer-border);">
                                 <th class="ps-4 py-3 text-xs fw-bold text-uppercase" style="color:var(--qomer-text-muted);letter-spacing:.08em;">Código</th>
-                                <th class="py-3 text-xs fw-bold text-uppercase" style="color:var(--qomer-text-muted);letter-spacing:.08em;">Nombre</th>
+                                <th class="py-3 text-xs fw-bold text-uppercase" style="color:var(--qomer-text-muted);letter-spacing:.08em;">Producto</th>
                                 <th class="py-3 text-xs fw-bold text-uppercase" style="color:var(--qomer-text-muted);letter-spacing:.08em;">Material</th>
                                 <th class="py-3 text-xs fw-bold text-uppercase" style="color:var(--qomer-text-muted);letter-spacing:.08em;">Presentación</th>
+                                <th class="py-3 text-xs fw-bold text-uppercase text-center" style="color:var(--qomer-text-muted);letter-spacing:.08em;">Peso (g)</th>
+                                <th class="py-3 text-xs fw-bold text-uppercase text-center" style="color:var(--qomer-text-muted);letter-spacing:.08em;">Valor (Bs)</th>
                                 <th class="py-3 text-xs fw-bold text-uppercase text-center" style="color:var(--qomer-text-muted);letter-spacing:.08em;">EcoPoints</th>
                                 <th class="py-3 text-xs fw-bold text-uppercase text-center" style="color:var(--qomer-text-muted);letter-spacing:.08em;">Estado</th>
                                 <th class="py-3 text-xs fw-bold text-uppercase text-end pe-4" style="color:var(--qomer-text-muted);letter-spacing:.08em;">Acciones</th>
@@ -125,14 +176,60 @@
                         </thead>
                         <tbody>
                             @forelse($productos as $p)
+                                @php
+                                    $matRaw = strtoupper($p['material'] ?? '');
+                                    $isPet = str_contains($matRaw, 'PET') || str_contains($matRaw, 'BOTELLA') || str_contains($matRaw, 'PLASTIC');
+                                    $isAlum = str_contains($matRaw, 'ALUM') || str_contains($matRaw, 'LATA') || str_contains($matRaw, 'CAN');
+                                    $hasWeight = isset($p['pesoGramos']) && (float)$p['pesoGramos'] > 0;
+                                    $weightVal = $hasWeight ? (float)$p['pesoGramos'] : null;
+                                    $comValue = isset($p['valorComercial']) ? (float)$p['valorComercial'] : null;
+                                @endphp
                                 <tr class="qomer-table-row" style="border-bottom:1px solid var(--qomer-border);">
                                     <td class="ps-4 py-3">
-                                        <span class="font-mono small" style="color:var(--qomer-emerald);">{{ $p['codigoBarras'] ?? $p['id'] ?? 'N/A' }}</span>
+                                        <span class="font-mono small fw-semibold" style="color:var(--qomer-emerald);">{{ $p['codigoBarras'] ?? $p['id'] ?? 'N/A' }}</span>
                                     </td>
-                                    <td class="py-3 fw-semibold" style="color:var(--qomer-text);">{{ $p['nombre'] ?? 'N/A' }}</td>
-                                    <td class="py-3 small" style="color:var(--qomer-text-muted);">{{ $p['material'] ?? 'N/A' }}</td>
+                                    <td class="py-3 fw-semibold text-white">
+                                        {{ $p['nombre'] ?? 'N/A' }}
+                                        @if(!$hasWeight)
+                                            <div class="mt-1">
+                                                <span class="badge" style="background:rgba(245,158,11,.15);color:var(--qomer-amber);border:1px solid rgba(245,158,11,.3);font-size:0.7rem;">
+                                                    ⚠️ Requiere configurar peso
+                                                </span>
+                                            </div>
+                                        @endif
+                                    </td>
+                                    <td class="py-3">
+                                        @if($isPet)
+                                            <span class="badge-emerald">Plástico PET</span>
+                                        @elseif($isAlum)
+                                            <span class="badge-cyan">Aluminio</span>
+                                        @else
+                                            <span class="badge" style="background:rgba(100,116,139,.15);color:#94a3b8;border:1px solid rgba(100,116,139,.3);">{{ $p['material'] ?? 'N/A' }}</span>
+                                        @endif
+                                    </td>
                                     <td class="py-3 small" style="color:var(--qomer-text-muted);">{{ $p['presentacion'] ?? 'N/A' }}</td>
-                                    <td class="py-3 text-center fw-bold" style="color:var(--qomer-amber);">+{{ $p['ecoPoints'] ?? 0 }}</td>
+                                    <td class="py-3 text-center font-mono small">
+                                        @if($hasWeight)
+                                            <span class="text-white">{{ number_format($weightVal, 1) }} g</span>
+                                        @else
+                                            <span style="color:var(--qomer-text-muted);">--</span>
+                                        @endif
+                                    </td>
+                                    <td class="py-3 text-center font-mono small">
+                                        @if($comValue !== null)
+                                            <span style="color:var(--qomer-emerald);">Bs {{ number_format($comValue, 3) }}</span>
+                                        @else
+                                            <span style="color:var(--qomer-text-muted);">--</span>
+                                        @endif
+                                    </td>
+                                    <td class="py-3 text-center">
+                                        <span class="fw-bold font-mono" style="color:var(--qomer-amber);font-size:1.05rem;">
+                                            +{{ $p['ecoPoints'] ?? 0 }} pts
+                                        </span>
+                                        @if(!$hasWeight)
+                                            <div class="text-xs" style="color:var(--qomer-text-muted);font-size:0.7rem;">(Manual)</div>
+                                        @endif
+                                    </td>
                                     <td class="py-3 text-center">
                                         @if(isset($p['activo']) && $p['activo'])
                                             <span class="badge-emerald">Activo</span>
@@ -161,44 +258,72 @@
                                 {{-- Modal Editar Producto --}}
                                 <div class="modal fade" id="editProductModal{{ $p['id'] }}" tabindex="-1" aria-hidden="true">
                                     <div class="modal-dialog modal-dialog-centered">
-                                        <form action="{{ route('admin.products.update', $p['id']) }}" method="POST">
+                                        <form action="{{ route('admin.products.update', $p['id']) }}" method="POST" class="w-100 product-calc-form" data-modal-id="{{ $p['id'] }}">
                                             @csrf
                                             @method('PUT')
                                             <div class="modal-content" style="background:var(--qomer-surface);border:1px solid var(--qomer-border);border-radius:16px;">
                                                 <div class="modal-header" style="border-bottom:1px solid var(--qomer-border);">
-                                                    <h5 class="modal-title fw-bold" style="color:var(--qomer-text);">
-                                                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--qomer-emerald)" stroke-width="2" class="me-2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-                                                        Editar Producto
-                                                    </h5>
-                                                    <button type="button" class="btn-close" data-bs-dismiss="modal" style="filter:var(--icon-filter);"></button>
+                                                    <h5 class="modal-title fw-semibold text-white">Editar Producto</h5>
+                                                    <button type="button" class="btn-close" data-bs-dismiss="modal" style="filter:invert(.6);"></button>
                                                 </div>
                                                 <div class="modal-body p-4">
                                                     <div class="mb-3">
                                                         <label class="form-label small fw-semibold" style="color:var(--qomer-text-muted);">Código de Barras</label>
-                                                        <input type="text" class="form-control qomer-input" value="{{ $p['codigoBarras'] ?? $p['id'] }}" disabled>
-                                                        <div class="form-text" style="color:var(--qomer-text-muted);">El código de barras no se puede modificar.</div>
+                                                        <input type="text" class="form-control qomer-input font-mono" value="{{ $p['codigoBarras'] ?? $p['id'] }}" disabled>
+                                                        <div class="form-text" style="color:var(--qomer-text-muted);font-size:0.75rem;">El código de barras es el identificador único y no puede cambiarse.</div>
                                                     </div>
+
                                                     <div class="mb-3">
                                                         <label class="form-label small fw-semibold" style="color:var(--qomer-text-muted);">Nombre del Producto</label>
                                                         <input type="text" class="form-control qomer-input" name="nombre" value="{{ $p['nombre'] ?? '' }}" required>
                                                     </div>
-                                                    <div class="mb-3">
-                                                        <label class="form-label small fw-semibold" style="color:var(--qomer-text-muted);">Material</label>
-                                                        <input type="text" class="form-control qomer-input" name="material" value="{{ $p['material'] ?? '' }}" required>
+
+                                                    <div class="row g-3 mb-3">
+                                                        <div class="col-md-6">
+                                                            <label class="form-label small fw-semibold" style="color:var(--qomer-text-muted);">Material</label>
+                                                            <select class="form-select qomer-input prod-material-select" name="material" required>
+                                                                <option value="PET" {{ $isPet ? 'selected' : '' }}>Plástico PET</option>
+                                                                <option value="ALUMINIO" {{ $isAlum ? 'selected' : '' }}>Aluminio / Lata</option>
+                                                            </select>
+                                                        </div>
+                                                        <div class="col-md-6">
+                                                            <label class="form-label small fw-semibold" style="color:var(--qomer-text-muted);">Presentación</label>
+                                                            <input type="text" class="form-control qomer-input" name="presentacion" list="presentacionesList" value="{{ $p['presentacion'] ?? '' }}" placeholder="Ej. 500 ml, 2 litros" required>
+                                                        </div>
                                                     </div>
+
                                                     <div class="mb-3">
-                                                        <label class="form-label small fw-semibold" style="color:var(--qomer-text-muted);">Presentación</label>
-                                                        <input type="text" class="form-control qomer-input" name="presentacion" value="{{ $p['presentacion'] ?? '' }}" required>
+                                                        <label class="form-label small fw-semibold" style="color:var(--qomer-text-muted);">
+                                                            Peso Promedio del Envase (en Gramos)
+                                                        </label>
+                                                        <div class="input-group">
+                                                            <input type="number" step="0.1" min="0.1" class="form-control qomer-input font-mono fw-bold prod-weight-input"
+                                                                   name="pesoGramos" value="{{ $p['pesoGramos'] ?? '' }}" placeholder="Ej. 24.5" required>
+                                                            <span class="input-group-text" style="background:var(--qomer-surface-elevated);border-color:var(--qomer-border);color:var(--qomer-text-muted);">gramos</span>
+                                                        </div>
+                                                        <div class="form-text" style="color:var(--qomer-text-muted);font-size:0.75rem;">
+                                                            Introduce el peso real o promedio del envase vacío.
+                                                        </div>
                                                     </div>
-                                                    <div class="mb-3">
-                                                        <label class="form-label small fw-semibold" style="color:var(--qomer-text-muted);">EcoPoints a Asignar</label>
-                                                        <input type="number" class="form-control qomer-input" name="ecoPoints" value="{{ $p['ecoPoints'] ?? 0 }}" required>
+
+                                                    {{-- Card de Cálculo en Vivo --}}
+                                                    <div class="p-3 rounded-3 mb-3 prod-calc-preview" style="background:var(--qomer-surface-elevated);border:1px solid rgba(0,199,129,.25);">
+                                                        <div class="d-flex justify-content-between align-items-center mb-1">
+                                                            <span class="text-xs text-uppercase fw-semibold" style="color:var(--qomer-text-muted);">EcoPoints Calculados:</span>
+                                                            <span class="fw-bold font-mono prod-calc-points" style="color:var(--qomer-amber);font-size:1.15rem;">
+                                                                {{ $p['ecoPoints'] ?? 0 }} pts
+                                                            </span>
+                                                        </div>
+                                                        <div class="small prod-calc-details" style="color:var(--qomer-text-muted);font-size:0.8rem;">
+                                                            Valor comercial: <strong class="text-white prod-calc-val">Bs {{ number_format($comValue ?? 0, 4) }}</strong>
+                                                        </div>
                                                     </div>
+
                                                     <div class="p-3 rounded-3" style="background:var(--qomer-surface-elevated);border:1px solid var(--qomer-border);">
-                                                        <div class="form-check form-switch">
+                                                        <div class="form-check form-switch mb-0">
                                                             <input class="form-check-input" type="checkbox" name="activo" value="1"
-                                                                   {{ (isset($p['activo']) && $p['activo']) ? 'checked' : '' }}>
-                                                            <label class="form-check-label fw-semibold" style="color:var(--qomer-text);">Producto Activo</label>
+                                                                   {{ (isset($p['activo']) && $p['activo']) ? 'checked' : '' }} style="cursor:pointer;">
+                                                            <label class="form-check-label fw-semibold" style="color:var(--qomer-text);">Producto Activo para Reciclaje</label>
                                                         </div>
                                                     </div>
                                                 </div>
@@ -213,9 +338,9 @@
                                 </div>
                             @empty
                                 <tr>
-                                    <td colspan="7" class="text-center py-5">
+                                    <td colspan="9" class="text-center py-5">
                                         <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="var(--qomer-text-muted)" stroke-width="1" class="mb-3 d-block mx-auto opacity-50"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M3 9h18"/></svg>
-                                        <p style="color:var(--qomer-text-muted);">No hay productos registrados.</p>
+                                        <p style="color:var(--qomer-text-muted);">No hay productos registrados en el catálogo.</p>
                                     </td>
                                 </tr>
                             @endforelse
@@ -223,91 +348,345 @@
                     </table>
                 </div>
             </div>
+
+            {{-- 3. HISTORIAL DE ACTUALIZACIONES DE PRECIOS --}}
+            <div class="card-stat p-0 overflow-hidden mb-4">
+                <div class="px-4 py-3" style="border-bottom:1px solid var(--qomer-border);background:var(--qomer-surface-elevated);">
+                    <span class="fw-semibold" style="color:var(--qomer-text);">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--qomer-amber)" stroke-width="2" class="me-2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 14 14"/></svg>
+                        Historial de Actualizaciones de Precios
+                    </span>
+                </div>
+                <div class="table-responsive">
+                    <table class="table mb-0 align-middle">
+                        <thead>
+                            <tr style="background:var(--qomer-surface-elevated);border-bottom:1px solid var(--qomer-border);">
+                                <th class="ps-4 py-3 text-xs fw-bold text-uppercase" style="color:var(--qomer-text-muted);letter-spacing:.08em;">Material / Parámetro</th>
+                                <th class="py-3 text-xs fw-bold text-uppercase text-center" style="color:var(--qomer-text-muted);letter-spacing:.08em;">Precio Anterior</th>
+                                <th class="py-3 text-xs fw-bold text-uppercase text-center" style="color:var(--qomer-text-muted);letter-spacing:.08em;">Precio Nuevo</th>
+                                <th class="py-3 text-xs fw-bold text-uppercase text-center" style="color:var(--qomer-text-muted);letter-spacing:.08em;">Unidad</th>
+                                <th class="py-3 text-xs fw-bold text-uppercase" style="color:var(--qomer-text-muted);letter-spacing:.08em;">Fecha y Hora</th>
+                                <th class="py-3 text-xs fw-bold text-uppercase pe-4" style="color:var(--qomer-text-muted);letter-spacing:.08em;">Responsable</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @forelse($historialPrecios as $h)
+                                <tr class="qomer-table-row" style="border-bottom:1px solid var(--qomer-border);">
+                                    <td class="ps-4 py-3">
+                                        @if(($h['material'] ?? '') === 'PET')
+                                            <span class="badge-emerald">Plástico PET</span>
+                                        @elseif(($h['material'] ?? '') === 'ALUMINIO')
+                                            <span class="badge-cyan">Aluminio</span>
+                                        @else
+                                            <span class="badge" style="background:rgba(245,158,11,.15);color:var(--qomer-amber);border:1px solid rgba(245,158,11,.3);">Factor Conversión</span>
+                                        @endif
+                                    </td>
+                                    <td class="py-3 text-center font-mono small text-muted">
+                                        {{ number_format((float)($h['precioAnterior'] ?? 0), 2) }}
+                                    </td>
+                                    <td class="py-3 text-center font-mono small fw-bold text-white">
+                                        {{ number_format((float)($h['precioNuevo'] ?? 0), 2) }}
+                                    </td>
+                                    <td class="py-3 text-center small" style="color:var(--qomer-text-muted);">
+                                        {{ $h['unidad'] ?? 'Bs/kg' }}
+                                    </td>
+                                    <td class="py-3 small text-white">
+                                        {{ $h['createdAt'] ?? 'N/A' }}
+                                    </td>
+                                    <td class="py-3 pe-4 small" style="color:var(--qomer-text-muted);">
+                                        {{ $h['adminResponsable'] ?? 'Administrador' }}
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="6" class="text-center py-4 small" style="color:var(--qomer-text-muted);">
+                                        No hay cambios registrados en el historial de precios aún.
+                                    </td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            {{-- 4. PARÁMETROS GENERALES --}}
+            <div class="card-stat p-0 overflow-hidden mb-4">
+                <div class="px-4 py-3" style="border-bottom:1px solid var(--qomer-border);background:var(--qomer-surface-elevated);">
+                    <span class="fw-semibold" style="color:var(--qomer-text);">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--qomer-emerald)" stroke-width="2" class="me-2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                        Parámetros Generales del Sistema
+                    </span>
+                </div>
+                <div class="p-4">
+                    <form action="{{ route('admin.settings.update') }}" method="POST">
+                        @csrf
+                        @method('PUT')
+
+                        <div class="row g-3 mb-4">
+                            <div class="col-md-6">
+                                <label for="maxDailyTransactions" class="form-label small fw-semibold" style="color:var(--qomer-text-muted);">
+                                    Máximo Transacciones Diarias por Usuario
+                                </label>
+                                <input type="number" class="form-control qomer-input font-mono" id="maxDailyTransactions"
+                                       name="maxDailyTransactions"
+                                       value="{{ old('maxDailyTransactions', $settings['maxDailyTransactions'] ?? 50) }}"
+                                       required>
+                                <div class="form-text" style="color:var(--qomer-text-muted);font-size:0.75rem;">
+                                    Límite de veces que un usuario puede reciclar en un día para prevenir fraude.
+                                </div>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label for="systemName" class="form-label small fw-semibold" style="color:var(--qomer-text-muted);">
+                                    Nombre del Sistema
+                                </label>
+                                <input type="text" class="form-control qomer-input" id="systemName"
+                                       name="systemName"
+                                       value="{{ old('systemName', $settings['systemName'] ?? 'Q\'omer Life') }}"
+                                       required>
+                            </div>
+                        </div>
+
+                        <div class="mb-4 p-3 rounded-3" style="background:var(--qomer-surface-elevated);border:1px solid var(--qomer-border);">
+                            <div class="d-flex align-items-center justify-content-between">
+                                <div>
+                                    <div class="fw-semibold mb-1" style="color:var(--qomer-text);">Sistema Activo (Permitir operaciones)</div>
+                                    <div class="small" style="color:var(--qomer-text-muted);">
+                                        Al desactivar, los usuarios no podrán realizar reciclajes ni canjes. Se mostrará modo mantenimiento en la app.
+                                    </div>
+                                </div>
+                                <div class="ms-3">
+                                    <div class="form-check form-switch mb-0">
+                                        <input class="form-check-input" type="checkbox" id="systemActive"
+                                               name="systemActive" value="1" role="switch"
+                                               {{ old('systemActive', $settings['systemActive'] ?? true) ? 'checked' : '' }}
+                                               style="width:3rem;height:1.5rem;cursor:pointer;">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="d-flex justify-content-end">
+                            <button type="submit" class="btn btn-qomer px-4 py-2">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="me-2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+                                Guardar Parámetros Generales
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
         </div>
 
-        {{-- Panel Lateral --}}
+        {{-- Panel Lateral de Explicación y Fórmulas --}}
         <div class="col-lg-4">
             <div class="p-4 rounded-3 mb-4" style="background:linear-gradient(135deg,rgba(0,199,129,.12),rgba(6,182,212,.08));border:1px solid rgba(0,199,129,.3);">
                 <div class="d-flex align-items-start gap-3">
                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--qomer-emerald)" stroke-width="2" class="flex-shrink-0 mt-1"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
                     <div>
-                        <div class="fw-bold mb-2" style="color:var(--qomer-emerald);">Información Importante</div>
+                        <div class="fw-bold mb-2" style="color:var(--qomer-emerald);">Fórmula Oficial de EcoPoints</div>
                         <p class="small mb-2" style="color:var(--qomer-text-muted);">
-                            La configuración de esta pantalla afecta directamente la lógica de negocio en la aplicación móvil y máquinas de reciclaje en tiempo real.
+                            La asignación de puntos se realiza de acuerdo a la valoración económica real del mercado de reciclaje:
                         </p>
+                        <div class="p-3 rounded-2 mb-3 font-mono text-xs" style="background:rgba(0,0,0,.3);border:1px solid rgba(0,199,129,.2);color:#a7f3d0;">
+                            <strong>1. Valor Comercial:</strong><br>
+                            Valor (Bs) = (Peso / 1000) × Precio/kg<br><br>
+                            <strong>2. EcoPoints Otorgados:</strong><br>
+                            EcoPoints = round(Valor × Factor)
+                        </div>
                         <p class="small mb-0" style="color:var(--qomer-text-muted);">
-                            Asegúrate de guardar los cambios para que tomen efecto global en la plataforma.
+                            <strong>Ejemplo:</strong> Botella PET 3L (73g) a Bs 3,00/kg con factor 100 da <strong>22 EcoPoints</strong>.
                         </p>
                     </div>
                 </div>
             </div>
 
-            <div class="card-stat p-4">
-                <div class="text-xs fw-bold text-uppercase mb-3" style="color:var(--qomer-text-muted);letter-spacing:.08em;">Estado Actual del Sistema</div>
-                <div class="d-flex align-items-center gap-2 mb-2">
-                    <span class="status-pulse"></span>
-                    <span class="fw-semibold" style="color:var(--qomer-emerald);">Firestore Conectado</span>
+            <div class="card-stat p-4 mb-4">
+                <h6 class="fw-semibold mb-3 text-white">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--qomer-cyan)" stroke-width="2" class="me-2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                    Pesos Promedio de Referencia
+                </h6>
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0 small" style="color:var(--qomer-text-muted);">
+                        <thead>
+                            <tr style="border-bottom:1px solid var(--qomer-border);">
+                                <th>Presentación</th>
+                                <th>Material</th>
+                                <th class="text-end">Peso Aprox.</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>350 ml / 440 ml</td>
+                                <td>Aluminio</td>
+                                <td class="text-end font-mono text-white">14 - 15 g</td>
+                            </tr>
+                            <tr>
+                                <td>500 ml / 600 ml</td>
+                                <td>PET</td>
+                                <td class="text-end font-mono text-white">18 - 22 g</td>
+                            </tr>
+                            <tr>
+                                <td>1.5 litros / 2L</td>
+                                <td>PET</td>
+                                <td class="text-end font-mono text-white">40 - 50 g</td>
+                            </tr>
+                            <tr>
+                                <td>2.5 litros / 3L</td>
+                                <td>PET</td>
+                                <td class="text-end font-mono text-white">65 - 75 g</td>
+                            </tr>
+                        </tbody>
+                    </table>
                 </div>
-                <div class="small" style="color:var(--qomer-text-muted);">Sincronización en tiempo real activa con la app móvil y máquinas IoT.</div>
+                <div class="form-text mt-2" style="color:var(--qomer-text-muted);font-size:0.75rem;">
+                    Estos valores son configurables individualmente para cada producto en el catálogo.
+                </div>
             </div>
         </div>
     </div>
 </div>
 
-{{-- Modal Crear Producto --}}
+{{-- MODAL CREAR PRODUCTO --}}
 <div class="modal fade" id="createProductModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
-        <form action="{{ route('admin.products.store') }}" method="POST">
+        <form action="{{ route('admin.products.store') }}" method="POST" class="w-100 product-calc-form" data-modal-id="new">
             @csrf
             <div class="modal-content" style="background:var(--qomer-surface);border:1px solid var(--qomer-border);border-radius:16px;">
                 <div class="modal-header" style="border-bottom:1px solid var(--qomer-border);">
-                    <h5 class="modal-title fw-bold" style="color:var(--qomer-text);">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--qomer-emerald)" stroke-width="2" class="me-2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                        Nuevo Producto
-                    </h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" style="filter:var(--icon-filter);"></button>
+                    <h5 class="modal-title fw-semibold text-white">Añadir Nuevo Producto</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" style="filter:invert(.6);"></button>
                 </div>
                 <div class="modal-body p-4">
                     <div class="mb-3">
-                        <label class="form-label small fw-semibold" style="color:var(--qomer-text-muted);">Código de Barras <span style="color:#f87171;">*</span></label>
-                        <input type="text" class="form-control qomer-input" name="codigoBarras" required placeholder="Ej: 7771609000052">
+                        <label class="form-label small fw-semibold" style="color:var(--qomer-text-muted);">Código de Barras (Único)</label>
+                        <input type="text" class="form-control qomer-input font-mono" name="codigoBarras" placeholder="Ej. 7771234567890" required>
+                        <div class="form-text" style="color:var(--qomer-text-muted);font-size:0.75rem;">Código numérico que será detectado por el lector láser del cajero.</div>
                     </div>
+
                     <div class="mb-3">
-                        <label class="form-label small fw-semibold" style="color:var(--qomer-text-muted);">Nombre del Producto <span style="color:#f87171;">*</span></label>
-                        <input type="text" class="form-control qomer-input" name="nombre" required placeholder="Ej: Vital">
+                        <label class="form-label small fw-semibold" style="color:var(--qomer-text-muted);">Nombre del Producto</label>
+                        <input type="text" class="form-control qomer-input" name="nombre" placeholder="Ej. Coca-Cola Original 500 ml" required>
                     </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold" style="color:var(--qomer-text-muted);">Material</label>
+                            <select class="form-select qomer-input prod-material-select" name="material" required>
+                                <option value="PET" selected>Plástico PET</option>
+                                <option value="ALUMINIO">Aluminio / Lata</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold" style="color:var(--qomer-text-muted);">Presentación</label>
+                            <input type="text" class="form-control qomer-input" name="presentacion" list="presentacionesList" placeholder="Ej. 500 ml, 2 litros" required>
+                        </div>
+                    </div>
+
                     <div class="mb-3">
-                        <label class="form-label small fw-semibold" style="color:var(--qomer-text-muted);">Material <span style="color:#f87171;">*</span></label>
-                        <input type="text" class="form-control qomer-input" name="material" required placeholder="Ej: Botella PET">
+                        <label class="form-label small fw-semibold" style="color:var(--qomer-text-muted);">
+                            Peso Promedio del Envase (en Gramos)
+                        </label>
+                        <div class="input-group">
+                            <input type="number" step="0.1" min="0.1" class="form-control qomer-input font-mono fw-bold prod-weight-input"
+                                   name="pesoGramos" placeholder="Ej. 20.0" required>
+                            <span class="input-group-text" style="background:var(--qomer-surface-elevated);border-color:var(--qomer-border);color:var(--qomer-text-muted);">gramos</span>
+                        </div>
+                        <div class="form-text" style="color:var(--qomer-text-muted);font-size:0.75rem;">
+                            Los EcoPoints se calcularán automáticamente en base a este peso.
+                        </div>
                     </div>
-                    <div class="mb-3">
-                        <label class="form-label small fw-semibold" style="color:var(--qomer-text-muted);">Presentación <span style="color:#f87171;">*</span></label>
-                        <input type="text" class="form-control qomer-input" name="presentacion" required placeholder="Ej: 2 litros">
+
+                    {{-- Card de Cálculo en Vivo --}}
+                    <div class="p-3 rounded-3 mb-3 prod-calc-preview" style="background:var(--qomer-surface-elevated);border:1px solid rgba(0,199,129,.25);">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="text-xs text-uppercase fw-semibold" style="color:var(--qomer-text-muted);">EcoPoints Calculados:</span>
+                            <span class="fw-bold font-mono prod-calc-points" style="color:var(--qomer-amber);font-size:1.15rem;">
+                                0 pts
+                            </span>
+                        </div>
+                        <div class="small prod-calc-details" style="color:var(--qomer-text-muted);font-size:0.8rem;">
+                            Valor comercial: <strong class="text-white prod-calc-val">Bs 0.0000</strong>
+                        </div>
                     </div>
-                    <div class="mb-3">
-                        <label class="form-label small fw-semibold" style="color:var(--qomer-text-muted);">EcoPoints a Asignar <span style="color:#f87171;">*</span></label>
-                        <input type="number" class="form-control qomer-input" name="ecoPoints" required value="1" min="0">
-                    </div>
+
                     <div class="p-3 rounded-3" style="background:var(--qomer-surface-elevated);border:1px solid var(--qomer-border);">
-                        <div class="form-check form-switch">
-                            <input class="form-check-input" type="checkbox" name="activo" value="1" checked>
-                            <label class="form-check-label fw-semibold" style="color:var(--qomer-text);">Producto Activo</label>
+                        <div class="form-check form-switch mb-0">
+                            <input class="form-check-input" type="checkbox" name="activo" value="1" checked style="cursor:pointer;">
+                            <label class="form-check-label fw-semibold" style="color:var(--qomer-text);">Producto Activo para Reciclaje</label>
                         </div>
                     </div>
                 </div>
                 <div class="modal-footer" style="border-top:1px solid var(--qomer-border);">
                     <button type="button" class="btn px-4" data-bs-dismiss="modal"
                             style="background:var(--qomer-surface-elevated);color:var(--qomer-text-muted);border:1px solid var(--qomer-border);border-radius:10px;">Cancelar</button>
-                    <button type="submit" class="btn btn-qomer px-4">Crear Producto</button>
+                    <button type="submit" class="btn btn-qomer px-4">Guardar Producto</button>
                 </div>
             </div>
         </form>
     </div>
 </div>
 
-<style>
-.qomer-table-row { transition: background .18s; }
-.qomer-table-row:hover { background: rgba(0,199,129,.04) !important; }
-.qomer-table-row:last-child { border-bottom: none !important; }
-</style>
+{{-- Lista de sugerencias de presentaciones --}}
+<datalist id="presentacionesList">
+    <option value="350 ml">
+    <option value="440 ml">
+    <option value="470 ml">
+    <option value="500 ml">
+    <option value="600 ml">
+    <option value="1 litro">
+    <option value="1.5 litros">
+    <option value="2 litros">
+    <option value="2.5 litros">
+    <option value="3 litros">
+</datalist>
+
+{{-- SCRIPT DE CÁLCULO EN TIEMPO REAL --}}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const precioPet = parseFloat("{{ $settings['precioKiloPet'] ?? 3.00 }}") || 3.00;
+    const precioAlum = parseFloat("{{ $settings['precioKiloAluminio'] ?? 27.00 }}") || 27.00;
+    const factorConversion = parseFloat("{{ $settings['factorConversion'] ?? 100 }}") || 100;
+
+    function recalculateModal(form) {
+        const matSelect = form.querySelector('.prod-material-select');
+        const weightInput = form.querySelector('.prod-weight-input');
+        const pointsSpan = form.querySelector('.prod-calc-points');
+        const valSpan = form.querySelector('.prod-calc-val');
+
+        if (!matSelect || !weightInput || !pointsSpan || !valSpan) return;
+
+        const mat = matSelect.value.toUpperCase();
+        const weight = parseFloat(weightInput.value) || 0;
+
+        let pricePerKg = 0;
+        if (mat.includes('PET') || mat.includes('BOTELLA') || mat.includes('PLASTIC')) {
+            pricePerKg = precioPet;
+        } else if (mat.includes('ALUM') || mat.includes('LATA') || mat.includes('CAN')) {
+            pricePerKg = precioAlum;
+        }
+
+        const commercialValue = weight > 0 && pricePerKg > 0 ? (weight / 1000.0) * pricePerKg : 0;
+        const ecoPoints = Math.round(commercialValue * factorConversion);
+
+        pointsSpan.textContent = `+${ecoPoints} pts`;
+        valSpan.textContent = `Bs ${commercialValue.toFixed(4)} (a Bs ${pricePerKg.toFixed(2)}/kg)`;
+    }
+
+    document.querySelectorAll('.product-calc-form').forEach(form => {
+        const matSelect = form.querySelector('.prod-material-select');
+        const weightInput = form.querySelector('.prod-weight-input');
+
+        if (matSelect) {
+            matSelect.addEventListener('change', () => recalculateModal(form));
+        }
+        if (weightInput) {
+            weightInput.addEventListener('input', () => recalculateModal(form));
+        }
+
+        // Trigger initial calculation
+        recalculateModal(form);
+    });
+});
+</script>
 @endsection

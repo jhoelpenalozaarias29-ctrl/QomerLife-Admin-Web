@@ -5,57 +5,129 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Repositories\Contracts\ProductRepositoryInterface;
+use App\Repositories\Contracts\SettingsRepositoryInterface;
+use App\Services\Pricing\PricingCalculatorService;
 use Illuminate\Support\Facades\Log;
 
 class ProductController extends Controller
 {
     public function __construct(
-        private readonly ProductRepositoryInterface $productRepository
+        private readonly ProductRepositoryInterface $productRepository,
+        private readonly SettingsRepositoryInterface $settingsRepository,
+        private readonly PricingCalculatorService $pricingCalculatorService
     ) {
     }
 
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'codigoBarras' => 'required|string',
-            'nombre' => 'required|string',
-            'material' => 'required|string',
-            'presentacion' => 'required|string',
-            'ecoPoints' => 'required|numeric|min:0',
-            'activo' => 'boolean',
+            'codigoBarras' => 'required|string|regex:/^[0-9A-Za-z\-_]+$/',
+            'nombre'       => 'required|string|max:150',
+            'material'     => 'required|string',
+            'presentacion' => 'required|string|max:80',
+            'pesoGramos'   => 'required|numeric|gt:0',
+            'activo'       => 'nullable|boolean',
+        ], [
+            'codigoBarras.regex' => 'El código de barras solo puede contener letras, números y guiones.',
+            'pesoGramos.gt'      => 'El peso promedio en gramos debe ser mayor a cero (0).',
         ]);
 
-        $validated['activo'] = $request->has('activo');
+        $barcode = trim($validated['codigoBarras']);
 
         try {
-            $this->productRepository->create($validated);
-            return redirect()->route('admin.settings.index')->with('success', 'Producto agregado exitosamente.');
-        } catch (\Exception $e) {
+            // Validar que el código de barras sea único
+            $existing = $this->productRepository->find($barcode);
+            if ($existing) {
+                return redirect()->back()
+                    ->withInput()
+                    ->with('error', "El código de barras '{$barcode}' ya está registrado con el producto: " . ($existing['nombre'] ?? 'Sin nombre'));
+            }
+
+            // Obtener configuración económica actual
+            $settings = $this->settingsRepository->all();
+
+            // Calcular valoración automática
+            $weight = (float) $validated['pesoGramos'];
+            $material = trim($validated['material']);
+            $calc = $this->pricingCalculatorService->calculateForProduct($material, $weight, $settings);
+
+            $payload = [
+                'codigoBarras'             => $barcode,
+                'nombre'                   => trim($validated['nombre']),
+                'material'                 => $calc['materialNormalizado'],
+                'presentacion'             => trim($validated['presentacion']),
+                'pesoGramos'               => $weight,
+                'ecoPoints'                => $calc['ecoPoints'],
+                'valorComercial'           => $calc['valorComercial'],
+                'precioKiloAplicado'       => $calc['precioKiloAplicado'],
+                'factorConversionAplicado' => $calc['factorConversionAplicado'],
+                'activo'                   => $request->has('activo'),
+                'createdAt'                => (new \DateTimeImmutable())->format('Y-m-d H:i:s'),
+                'ultimaActualizacion'      => (new \DateTimeImmutable())->format('Y-m-d H:i:s'),
+            ];
+
+            $this->productRepository->create($payload);
+
+            return redirect()->route('admin.settings.index')
+                ->with('success', "Producto '{$payload['nombre']}' registrado exitosamente con {$calc['ecoPoints']} EcoPoints (Valor: Bs {$calc['valorComercial']}).");
+
+        } catch (\Throwable $e) {
             Log::error('Error creating product: ' . $e->getMessage());
-            return redirect()->back()->with('error', 'Error al crear producto: ' . $e->getMessage());
+            return redirect()->back()
+                ->withInput()
+                ->with('error', 'Error al crear producto: ' . $e->getMessage());
         }
     }
 
     public function update(Request $request, string $id)
     {
         $validated = $request->validate([
-            'nombre' => 'required|string',
-            'material' => 'required|string',
-            'presentacion' => 'required|string',
-            'ecoPoints' => 'required|numeric|min:0',
-            'activo' => 'boolean',
+            'nombre'       => 'required|string|max:150',
+            'material'     => 'required|string',
+            'presentacion' => 'required|string|max:80',
+            'pesoGramos'   => 'required|numeric|gt:0',
+            'activo'       => 'nullable|boolean',
+        ], [
+            'pesoGramos.gt' => 'El peso promedio en gramos debe ser mayor a cero (0).',
         ]);
 
-        $validated['activo'] = $request->has('activo');
-        // El codigo de barras no debería cambiarse (es el ID), si se cambia se debería crear otro.
-        $validated['codigoBarras'] = $id;
-
         try {
-            $this->productRepository->update($id, $validated);
-            return redirect()->route('admin.settings.index')->with('success', 'Producto actualizado exitosamente.');
-        } catch (\Exception $e) {
+            $existing = $this->productRepository->find($id);
+            if (!$existing) {
+                return redirect()->back()->with('error', "El producto no fue encontrado.");
+            }
+
+            // Obtener configuración económica actual
+            $settings = $this->settingsRepository->all();
+
+            $weight = (float) $validated['pesoGramos'];
+            $material = trim($validated['material']);
+            $calc = $this->pricingCalculatorService->calculateForProduct($material, $weight, $settings);
+
+            $payload = [
+                'codigoBarras'             => $id,
+                'nombre'                   => trim($validated['nombre']),
+                'material'                 => $calc['materialNormalizado'],
+                'presentacion'             => trim($validated['presentacion']),
+                'pesoGramos'               => $weight,
+                'ecoPoints'                => $calc['ecoPoints'],
+                'valorComercial'           => $calc['valorComercial'],
+                'precioKiloAplicado'       => $calc['precioKiloAplicado'],
+                'factorConversionAplicado' => $calc['factorConversionAplicado'],
+                'activo'                   => $request->has('activo'),
+                'ultimaActualizacion'      => (new \DateTimeImmutable())->format('Y-m-d H:i:s'),
+            ];
+
+            $this->productRepository->update($id, $payload);
+
+            return redirect()->route('admin.settings.index')
+                ->with('success', "Producto '{$payload['nombre']}' actualizado exitosamente con {$calc['ecoPoints']} EcoPoints.");
+
+        } catch (\Throwable $e) {
             Log::error('Error updating product: ' . $e->getMessage());
-            return redirect()->back()->with('error', 'Error al actualizar producto: ' . $e->getMessage());
+            return redirect()->back()
+                ->withInput()
+                ->with('error', 'Error al actualizar producto: ' . $e->getMessage());
         }
     }
 
@@ -63,10 +135,12 @@ class ProductController extends Controller
     {
         try {
             $this->productRepository->delete($id);
-            return redirect()->route('admin.settings.index')->with('success', 'Producto eliminado exitosamente.');
-        } catch (\Exception $e) {
+            return redirect()->route('admin.settings.index')
+                ->with('success', 'Producto eliminado exitosamente.');
+        } catch (\Throwable $e) {
             Log::error('Error deleting product: ' . $e->getMessage());
-            return redirect()->back()->with('error', 'Error al eliminar producto: ' . $e->getMessage());
+            return redirect()->back()
+                ->with('error', 'Error al eliminar producto: ' . $e->getMessage());
         }
     }
 }

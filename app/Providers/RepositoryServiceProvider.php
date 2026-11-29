@@ -74,6 +74,12 @@ class RepositoryServiceProvider extends ServiceProvider
             );
         });
 
+        $this->app->bind(\App\Repositories\Contracts\PriceHistoryRepositoryInterface::class, function ($app) {
+            return new \App\Repositories\Firestore\FirestorePriceHistoryRepository(
+                $app->make(FirestoreClient::class)
+            );
+        });
+
         // Soporte retrocompatible para namespace alternativo App\Contracts\Repositories
         if (!interface_exists('App\Contracts\Repositories\UserRepositoryInterface')) {
             class_alias(UserRepositoryInterface::class, 'App\Contracts\Repositories\UserRepositoryInterface');
