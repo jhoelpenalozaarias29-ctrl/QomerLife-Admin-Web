@@ -196,6 +196,130 @@
                 </div>
             </div>
 
+            {{-- ═══════════════════════════════════════════════════════════════
+                 PRECIOS ACTUALES POR KILO DE MATERIAL
+                 Tarjeta de consulta y edición rápida de precios. Se ubica
+                 justo antes de la tabla de Gestión de Productos según la
+                 indicación del administrador.
+                ═══════════════════════════════════════════════════════════════ --}}
+            <div class="card-stat p-0 overflow-hidden mb-4" style="border:1px solid rgba(0,199,129,.30);">
+                {{-- Cabecera --}}
+                <div class="px-4 py-3 d-flex justify-content-between align-items-center"
+                     style="border-bottom:1px solid var(--qomer-border);background:var(--qomer-surface-elevated);">
+                    <span class="fw-bold text-uppercase" style="color:var(--qomer-text);letter-spacing:.05em;font-size:.93rem;">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--qomer-emerald)" stroke-width="2" class="me-2" style="vertical-align:-3px"><circle cx="12" cy="12" r="10"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><line x1="12" y1="6" x2="12" y2="18"/></svg>
+                        Precios Actuales por Kilo de Material
+                    </span>
+                    {{-- Botón para abrir el formulario de edición --}}
+                    <button type="button" class="btn btn-sm btn-qomer" id="btnEditarPrecios"
+                            onclick="document.getElementById('formEditarPrecios').classList.toggle('d-none');this.classList.toggle('active')">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="me-1"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                        Editar precios
+                    </button>
+                </div>
+
+                {{-- Vista de los precios actuales (siempre visible) --}}
+                <div class="p-4">
+                    <div class="row g-3">
+                        {{-- Precio PET --}}
+                        <div class="col-md-6">
+                            <div class="p-3 rounded-3 h-100"
+                                 style="background:var(--qomer-surface-elevated);border:1px solid rgba(0,199,129,.25);">
+                                <div class="text-xs fw-bold text-uppercase mb-2" style="color:var(--qomer-text-muted);letter-spacing:.07em;">
+                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--qomer-emerald)" stroke-width="2" class="me-1"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                                    Plástico PET
+                                </div>
+                                <div class="d-flex align-items-baseline gap-2">
+                                    <span class="fw-bold font-mono" style="color:var(--qomer-emerald);font-size:1.6rem;">
+                                        Bs. {{ number_format((float)($settings['precioKiloPet'] ?? 3.00), 2) }}
+                                    </span>
+                                    <span class="small" style="color:var(--qomer-text-muted);">/ kilogramo</span>
+                                </div>
+                                <div class="text-xs mt-1" style="color:var(--qomer-text-muted);">Precio de compra hoy</div>
+                            </div>
+                        </div>
+                        {{-- Precio Aluminio --}}
+                        <div class="col-md-6">
+                            <div class="p-3 rounded-3 h-100"
+                                 style="background:var(--qomer-surface-elevated);border:1px solid rgba(6,182,212,.25);">
+                                <div class="text-xs fw-bold text-uppercase mb-2" style="color:var(--qomer-text-muted);letter-spacing:.07em;">
+                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--qomer-cyan)" stroke-width="2" class="me-1"><circle cx="12" cy="12" r="10"/></svg>
+                                    Aluminio / Lata
+                                </div>
+                                <div class="d-flex align-items-baseline gap-2">
+                                    <span class="fw-bold font-mono" style="color:var(--qomer-cyan);font-size:1.6rem;">
+                                        Bs. {{ number_format((float)($settings['precioKiloAluminio'] ?? 27.00), 2) }}
+                                    </span>
+                                    <span class="small" style="color:var(--qomer-text-muted);">/ kilogramo</span>
+                                </div>
+                                <div class="text-xs mt-1" style="color:var(--qomer-text-muted);">Precio de compra hoy</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- Formulario de edición (oculto por defecto, se muestra al pulsar "Editar precios") --}}
+                    <div id="formEditarPrecios" class="d-none mt-4">
+                        <hr style="border-color:var(--qomer-border);margin-bottom:1.2rem;">
+                        <form action="{{ route('admin.settings.pricing') }}" method="POST"
+                              onsubmit="return validarPrecios()">
+                            @csrf
+                            @method('PUT')
+
+                            <div class="row g-3 mb-3">
+                                {{-- Campo PET --}}
+                                <div class="col-md-4">
+                                    <label for="precioKiloPet2" class="form-label small fw-semibold"
+                                           style="color:var(--qomer-text-muted);">
+                                        Precio Plástico PET (Bs / kg)
+                                    </label>
+                                    <div class="input-group">
+                                        <span class="input-group-text"
+                                              style="background:var(--qomer-surface-elevated);border-color:var(--qomer-border);color:var(--qomer-emerald);font-weight:bold;">Bs</span>
+                                        <input type="number" step="0.01" min="0.01"
+                                               class="form-control qomer-input font-mono fw-bold"
+                                               id="precioKiloPet2" name="precioKiloPet"
+                                               value="{{ old('precioKiloPet', $settings['precioKiloPet'] ?? 3.00) }}"
+                                               required>
+                                    </div>
+                                </div>
+                                {{-- Campo Aluminio --}}
+                                <div class="col-md-4">
+                                    <label for="precioKiloAluminio2" class="form-label small fw-semibold"
+                                           style="color:var(--qomer-text-muted);">
+                                        Precio Aluminio / Lata (Bs / kg)
+                                    </label>
+                                    <div class="input-group">
+                                        <span class="input-group-text"
+                                              style="background:var(--qomer-surface-elevated);border-color:var(--qomer-border);color:var(--qomer-cyan);font-weight:bold;">Bs</span>
+                                        <input type="number" step="0.01" min="0.01"
+                                               class="form-control qomer-input font-mono fw-bold"
+                                               id="precioKiloAluminio2" name="precioKiloAluminio"
+                                               value="{{ old('precioKiloAluminio', $settings['precioKiloAluminio'] ?? 27.00) }}"
+                                               required>
+                                    </div>
+                                </div>
+                                {{-- Factor de conversión (oculto: se mantiene el valor actual sin que el admin deba tocarlo aquí) --}}
+                                <input type="hidden" name="factorConversion"
+                                       value="{{ $settings['factorConversion'] ?? 100 }}">
+                                {{-- Botón guardar --}}
+                                <div class="col-md-4 d-flex align-items-end">
+                                    <button type="submit" class="btn btn-qomer w-100 py-2 fw-semibold">
+                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="me-1"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+                                        Guardar cambios
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="text-xs" style="color:var(--qomer-text-muted);">
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="me-1"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                                Al guardar, los EcoPoints de todos los productos se recalcularán automáticamente con los nuevos precios.
+                                Las transacciones y saldos históricos no se modificarán.
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
             {{-- 2. GESTIÓN DE PRODUCTOS Y VALORACIÓN DE ECOPOINTS --}}
             <div class="card-stat p-0 overflow-hidden mb-4">
                 <div class="px-4 py-3 d-flex flex-wrap justify-content-between align-items-center gap-2" style="border-bottom:1px solid var(--qomer-border);background:var(--qomer-surface-elevated);">
@@ -742,5 +866,22 @@ document.addEventListener('DOMContentLoaded', function () {
         recalculateModal(form);
     });
 });
+
+// ── Validación del formulario de Precios por Kilo ──────────────────────────
+function validarPrecios() {
+    const pet = parseFloat(document.getElementById('precioKiloPet2').value);
+    const alu = parseFloat(document.getElementById('precioKiloAluminio2').value);
+    if (isNaN(pet) || pet <= 0) {
+        alert('El precio del kilo de PET debe ser un número mayor a 0.');
+        document.getElementById('precioKiloPet2').focus();
+        return false;
+    }
+    if (isNaN(alu) || alu <= 0) {
+        alert('El precio del kilo de Aluminio debe ser un número mayor a 0.');
+        document.getElementById('precioKiloAluminio2').focus();
+        return false;
+    }
+    return true;
+}
 </script>
 @endsection
