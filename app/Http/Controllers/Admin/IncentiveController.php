@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Repositories\Contracts\AuditLogRepositoryInterface;
 use App\Repositories\Contracts\IncentiveRepositoryInterface;
+use App\Repositories\Contracts\SettingsRepositoryInterface;
+use App\Services\Pricing\PricingCalculatorService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
@@ -12,7 +14,9 @@ class IncentiveController extends Controller
 {
     public function __construct(
         private readonly IncentiveRepositoryInterface $incentiveRepository,
-        private readonly AuditLogRepositoryInterface $auditLogRepository
+        private readonly AuditLogRepositoryInterface $auditLogRepository,
+        private readonly SettingsRepositoryInterface $settingsRepository,
+        private readonly PricingCalculatorService $pricingCalculatorService
     ) {
     }
 
@@ -85,13 +89,22 @@ class IncentiveController extends Controller
 
     public function create()
     {
+        $factorConversion = PricingCalculatorService::DEFAULT_CONVERSION_FACTOR;
+        try {
+            $settings = $this->settingsRepository->all();
+            $factorConversion = $this->pricingCalculatorService->getConversionFactor($settings ?: []);
+        } catch (\Throwable $e) {
+            Log::warning('Error loading conversion factor in incentive create: ' . $e->getMessage());
+        }
+
         return view('admin.incentives.create', [
             'breadcrumbs' => [
                 'Dashboard' => route('admin.dashboard'),
                 'Incentivos' => route('admin.incentives.index'),
                 'Nuevo Incentivo' => null,
             ],
-            'categories' => ['Cafetería', 'Impresiones', 'Merchandising', 'Descuentos', 'Académico', 'General']
+            'categories' => ['Cafetería', 'Impresiones', 'Merchandising', 'Descuentos', 'Académico', 'General'],
+            'factorConversion' => $factorConversion,
         ]);
     }
 
@@ -101,27 +114,43 @@ class IncentiveController extends Controller
             'id' => 'nullable|string|max:50',
             'title' => 'required|string|max:200',
             'description' => 'required|string|max:1000',
-            'ecoPointsRequired' => 'required|integer|min:1',
+            'valorBs' => 'required|numeric|min:0.01',
             'category' => 'required|string|max:100',
             'availableQuantity' => 'required|integer|min:0',
             'imageUrl' => 'nullable|string|max:1000',
             'isAvailable' => 'nullable|boolean',
+        ], [
+            'valorBs.required' => 'El valor estimado en bolivianos (Bs) es obligatorio.',
+            'valorBs.numeric' => 'El valor en bolivianos debe ser numérico.',
+            'valorBs.min' => 'El valor en bolivianos debe ser mayor a cero.',
         ]);
 
         $validated['isAvailable'] = $request->boolean('isAvailable', true);
 
         try {
+            $settings = $this->settingsRepository->all();
+            $calc = $this->pricingCalculatorService->calculateForIncentive((float) $validated['valorBs'], $settings ?: []);
+
+            if ($calc['ecoPointsRequired'] < 1) {
+                return redirect()->back()->withInput()
+                    ->with('error', 'El valor en bolivianos genera 0 EcoPoints con el factor vigente. Ingresa un monto mayor.');
+            }
+
+            $validated['valorBs'] = $calc['valorBs'];
+            $validated['factorConversionAplicado'] = $calc['factorConversionAplicado'];
+            $validated['ecoPointsRequired'] = $calc['ecoPointsRequired'];
+
             $id = $this->incentiveRepository->create($validated);
 
             $this->auditLogRepository->log(
                 action: 'CREATE_INCENTIVE',
-                description: "Incentivo creado: {$validated['title']} ({$validated['ecoPointsRequired']} pts)",
+                description: "Incentivo creado: {$validated['title']} (Bs {$validated['valorBs']} -> {$validated['ecoPointsRequired']} pts, Factor {$validated['factorConversionAplicado']})",
                 userId: auth()->id() ?? 'admin',
                 metadata: ['id' => $id, 'data' => $validated]
             );
 
             return redirect()->route('admin.incentives.index')
-                ->with('success', "Incentivo '{$validated['title']}' publicado exitosamente en el catálogo.");
+                ->with('success', "Incentivo '{$validated['title']}' publicado exitosamente (Bs " . number_format($validated['valorBs'], 2) . " = " . number_format($validated['ecoPointsRequired']) . " EcoPoints).");
         } catch (\Exception $e) {
             Log::error('Error creating incentive: ' . $e->getMessage());
             return redirect()->back()->withInput()->with('error', 'Error al crear incentivo: ' . $e->getMessage());
@@ -135,6 +164,14 @@ class IncentiveController extends Controller
             abort(404, 'Incentivo no encontrado.');
         }
 
+        $factorConversion = PricingCalculatorService::DEFAULT_CONVERSION_FACTOR;
+        try {
+            $settings = $this->settingsRepository->all();
+            $factorConversion = $this->pricingCalculatorService->getConversionFactor($settings ?: []);
+        } catch (\Throwable $e) {
+            Log::warning('Error loading conversion factor in incentive edit: ' . $e->getMessage());
+        }
+
         return view('admin.incentives.edit', [
             'breadcrumbs' => [
                 'Dashboard' => route('admin.dashboard'),
@@ -142,7 +179,8 @@ class IncentiveController extends Controller
                 'Editar Incentivo' => null,
             ],
             'incentive' => $incentive,
-            'categories' => ['Cafetería', 'Impresiones', 'Merchandising', 'Descuentos', 'Académico', 'General']
+            'categories' => ['Cafetería', 'Impresiones', 'Merchandising', 'Descuentos', 'Académico', 'General'],
+            'factorConversion' => $factorConversion,
         ]);
     }
 
@@ -151,27 +189,51 @@ class IncentiveController extends Controller
         $validated = $request->validate([
             'title' => 'required|string|max:200',
             'description' => 'required|string|max:1000',
-            'ecoPointsRequired' => 'required|integer|min:1',
+            'valorBs' => 'required|numeric|min:0.01',
             'category' => 'required|string|max:100',
             'availableQuantity' => 'required|integer|min:0',
             'imageUrl' => 'nullable|string|max:1000',
             'isAvailable' => 'nullable|boolean',
+        ], [
+            'valorBs.required' => 'El valor estimado en bolivianos (Bs) es obligatorio.',
+            'valorBs.numeric' => 'El valor en bolivianos debe ser numérico.',
+            'valorBs.min' => 'El valor en bolivianos debe ser mayor a cero.',
         ]);
 
         $validated['isAvailable'] = $request->boolean('isAvailable');
 
         try {
+            $existing = $this->incentiveRepository->find($id);
+            $settings = $this->settingsRepository->all();
+            $calc = $this->pricingCalculatorService->calculateForIncentive((float) $validated['valorBs'], $settings ?: []);
+
+            if ($calc['ecoPointsRequired'] < 1) {
+                return redirect()->back()->withInput()
+                    ->with('error', 'El valor en bolivianos genera 0 EcoPoints con el factor vigente. Ingresa un monto mayor.');
+            }
+
+            $validated['valorBs'] = $calc['valorBs'];
+            $validated['factorConversionAplicado'] = $calc['factorConversionAplicado'];
+            $validated['ecoPointsRequired'] = $calc['ecoPointsRequired'];
+
             $this->incentiveRepository->update($id, $validated);
 
             $this->auditLogRepository->log(
                 action: 'UPDATE_INCENTIVE',
-                description: "Incentivo actualizado: {$validated['title']}",
+                description: "Incentivo actualizado: {$validated['title']} (Bs {$validated['valorBs']} -> {$validated['ecoPointsRequired']} pts)",
                 userId: auth()->id() ?? 'admin',
-                metadata: ['id' => $id, 'data' => $validated]
+                metadata: [
+                    'id' => $id,
+                    'oldData' => $existing ? [
+                        'valorBs' => $existing->valorBs,
+                        'ecoPointsRequired' => $existing->ecoPointsRequired,
+                    ] : null,
+                    'newData' => $validated,
+                ]
             );
 
             return redirect()->route('admin.incentives.index')
-                ->with('success', "Incentivo '{$validated['title']}' actualizado correctamente.");
+                ->with('success', "Incentivo '{$validated['title']}' actualizado correctamente (" . number_format($validated['ecoPointsRequired']) . " EcoPoints).");
         } catch (\Exception $e) {
             Log::error('Error updating incentive: ' . $e->getMessage());
             return redirect()->back()->withInput()->with('error', 'Error al actualizar incentivo: ' . $e->getMessage());

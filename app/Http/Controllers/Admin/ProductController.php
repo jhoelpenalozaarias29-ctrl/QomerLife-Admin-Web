@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
+use App\Repositories\Contracts\AuditLogRepositoryInterface;
 use App\Repositories\Contracts\ProductRepositoryInterface;
 use App\Repositories\Contracts\SettingsRepositoryInterface;
 use App\Services\Pricing\PricingCalculatorService;
@@ -14,7 +15,8 @@ class ProductController extends Controller
     public function __construct(
         private readonly ProductRepositoryInterface $productRepository,
         private readonly SettingsRepositoryInterface $settingsRepository,
-        private readonly PricingCalculatorService $pricingCalculatorService
+        private readonly PricingCalculatorService $pricingCalculatorService,
+        private readonly AuditLogRepositoryInterface $auditLogRepository
     ) {
     }
 
@@ -68,6 +70,13 @@ class ProductController extends Controller
 
             $this->productRepository->create($payload);
 
+            $this->auditLogRepository->log(
+                action: 'CREATE_PRODUCT',
+                description: "Producto creado: {$payload['nombre']} ({$barcode}) — {$weight}g, {$calc['ecoPoints']} pts",
+                userId: auth()->id() ?? 'admin',
+                metadata: ['codigoBarras' => $barcode, 'newData' => $payload]
+            );
+
             return redirect()->route('admin.settings.index')
                 ->with('success', "Producto '{$payload['nombre']}' registrado exitosamente con {$calc['ecoPoints']} EcoPoints (Valor: Bs {$calc['valorComercial']}).");
 
@@ -120,6 +129,21 @@ class ProductController extends Controller
 
             $this->productRepository->update($id, $payload);
 
+            $this->auditLogRepository->log(
+                action: 'UPDATE_PRODUCT',
+                description: "Producto actualizado: {$payload['nombre']} ({$id}) — {$weight}g, {$calc['ecoPoints']} pts",
+                userId: auth()->id() ?? 'admin',
+                metadata: [
+                    'codigoBarras' => $id,
+                    'oldData' => [
+                        'pesoGramos' => $existing['pesoGramos'] ?? null,
+                        'ecoPoints' => $existing['ecoPoints'] ?? null,
+                        'valorComercial' => $existing['valorComercial'] ?? null,
+                    ],
+                    'newData' => $payload,
+                ]
+            );
+
             return redirect()->route('admin.settings.index')
                 ->with('success', "Producto '{$payload['nombre']}' actualizado exitosamente con {$calc['ecoPoints']} EcoPoints.");
 
@@ -134,7 +158,16 @@ class ProductController extends Controller
     public function destroy(string $id)
     {
         try {
+            $existing = $this->productRepository->find($id);
             $this->productRepository->delete($id);
+
+            $this->auditLogRepository->log(
+                action: 'DELETE_PRODUCT',
+                description: "Producto eliminado: " . ($existing['nombre'] ?? $id) . " ({$id})",
+                userId: auth()->id() ?? 'admin',
+                metadata: ['codigoBarras' => $id]
+            );
+
             return redirect()->route('admin.settings.index')
                 ->with('success', 'Producto eliminado exitosamente.');
         } catch (\Throwable $e) {

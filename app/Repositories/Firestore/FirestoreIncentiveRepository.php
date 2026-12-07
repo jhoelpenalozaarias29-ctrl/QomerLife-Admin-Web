@@ -66,6 +66,13 @@ class FirestoreIncentiveRepository implements IncentiveRepositoryInterface
             'updatedAt' => new \DateTimeImmutable(),
         ];
 
+        if (isset($data['valorBs']) && is_numeric($data['valorBs'])) {
+            $payload['valorBs'] = round((float)$data['valorBs'], 2);
+        }
+        if (isset($data['factorConversionAplicado']) && is_numeric($data['factorConversionAplicado'])) {
+            $payload['factorConversionAplicado'] = (float)$data['factorConversionAplicado'];
+        }
+
         $this->firestore->collection($this->collection)->document($id)->set($payload);
 
         return $id;
@@ -83,6 +90,13 @@ class FirestoreIncentiveRepository implements IncentiveRepositoryInterface
             'imageUrl' => trim($data['imageUrl'] ?? ''),
             'updatedAt' => new \DateTimeImmutable(),
         ];
+
+        if (isset($data['valorBs']) && is_numeric($data['valorBs'])) {
+            $payload['valorBs'] = round((float)$data['valorBs'], 2);
+        }
+        if (isset($data['factorConversionAplicado']) && is_numeric($data['factorConversionAplicado'])) {
+            $payload['factorConversionAplicado'] = (float)$data['factorConversionAplicado'];
+        }
 
         $this->firestore->collection($this->collection)->document($id)->set($payload, ['merge' => true]);
     }
@@ -115,6 +129,8 @@ class FirestoreIncentiveRepository implements IncentiveRepositoryInterface
                 'id' => 'inc_cafe',
                 'title' => 'Café Orgánico Universitario',
                 'description' => 'Disfruta de un café americano o expreso gratis en la cafetería central.',
+                'valorBs' => 1.00,
+                'factorConversionAplicado' => 100,
                 'ecoPointsRequired' => 100,
                 'category' => 'Cafetería',
                 'availableQuantity' => 50,
@@ -125,6 +141,8 @@ class FirestoreIncentiveRepository implements IncentiveRepositoryInterface
                 'id' => 'inc_impresiones',
                 'title' => 'Bono de Impresiones (20 Páginas)',
                 'description' => 'Bono para imprimir tus trabajos académicos en el centro de fotocopiado.',
+                'valorBs' => 1.50,
+                'factorConversionAplicado' => 100,
                 'ecoPointsRequired' => 150,
                 'category' => 'Impresiones',
                 'availableQuantity' => 100,
@@ -135,6 +153,8 @@ class FirestoreIncentiveRepository implements IncentiveRepositoryInterface
                 'id' => 'inc_termo',
                 'title' => 'Termo Reutilizable Q\'omer Life',
                 'description' => 'Termo ecológico de acero inoxidable con aislamiento térmico y logo del proyecto.',
+                'valorBs' => 5.00,
+                'factorConversionAplicado' => 100,
                 'ecoPointsRequired' => 500,
                 'category' => 'Merchandising',
                 'availableQuantity' => 25,
@@ -145,6 +165,8 @@ class FirestoreIncentiveRepository implements IncentiveRepositoryInterface
                 'id' => 'inc_almuerzo',
                 'title' => 'Descuento 50% Menú Saludable',
                 'description' => 'Válido para el menú vegetariano o ensalada completa en el comedor universitario.',
+                'valorBs' => 2.50,
+                'factorConversionAplicado' => 100,
                 'ecoPointsRequired' => 250,
                 'category' => 'Descuentos',
                 'availableQuantity' => 40,

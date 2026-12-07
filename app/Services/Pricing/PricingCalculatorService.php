@@ -90,4 +90,21 @@ class PricingCalculatorService
             'ecoPoints'                => $ecoPoints,
         ];
     }
+
+    /**
+     * Cálculo automático del costo en EcoPoints para un incentivo a partir de su valor en Bs
+     * Fórmula: EcoPoints = round(Valor en Bs * Factor de conversión)
+     */
+    public function calculateForIncentive(float $valorBs, array $settings): array
+    {
+        $factor = $this->getConversionFactor($settings);
+        $cleanValorBs = $valorBs > 0 ? round($valorBs, 2) : 0.0;
+        $ecoPoints = $this->calculateEcoPoints($cleanValorBs, $factor);
+
+        return [
+            'valorBs'                  => $cleanValorBs,
+            'factorConversionAplicado' => $factor,
+            'ecoPointsRequired'        => $ecoPoints,
+        ];
+    }
 }

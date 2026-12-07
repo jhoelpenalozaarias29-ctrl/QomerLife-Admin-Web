@@ -55,6 +55,13 @@
                                    value="{{ old('title', $incentive->title) }}" required>
                         </div>
 
+                        @php
+                            $factorActual = (float)($factorConversion ?? 100);
+                            $valorBsInicial = $incentive->valorBs !== null
+                                ? $incentive->valorBs
+                                : ($factorActual > 0 ? round($incentive->ecoPointsRequired / $factorActual, 2) : 0);
+                        @endphp
+
                         <div class="row g-3 mb-4">
                             <div class="col-md-6">
                                 <label class="form-label small fw-semibold" style="color:var(--qomer-text-muted);">Categoría <span style="color:#f87171;">*</span></label>
@@ -67,15 +74,35 @@
                                 </select>
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label small fw-semibold" style="color:var(--qomer-text-muted);">EcoPoints Requeridos <span style="color:#f87171;">*</span></label>
+                                <label for="inputValorBs" class="form-label small fw-semibold" style="color:var(--qomer-text-muted);">
+                                    Valor Estimado en Bolivianos (Bs) <span style="color:#f87171;">*</span>
+                                </label>
                                 <div class="input-group">
-                                    <span class="input-group-text" style="background:var(--qomer-surface-elevated);border-color:var(--qomer-border);">
-                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="var(--qomer-amber)" stroke="none"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-                                    </span>
-                                    <input type="number" name="ecoPointsRequired" id="inputPoints"
-                                           class="form-control qomer-input @error('ecoPointsRequired') is-invalid @enderror"
-                                           min="1" value="{{ old('ecoPointsRequired', $incentive->ecoPointsRequired) }}" required>
+                                    <span class="input-group-text fw-bold" style="background:var(--qomer-surface-elevated);border-color:var(--qomer-border);color:var(--qomer-emerald);">Bs</span>
+                                    <input type="number" name="valorBs" id="inputValorBs" step="0.01" min="0.01"
+                                           class="form-control qomer-input font-mono fw-bold @error('valorBs') is-invalid @enderror"
+                                           value="{{ old('valorBs', $valorBsInicial) }}" required>
                                 </div>
+                                <div class="form-text mt-1" style="color:var(--qomer-text-muted);">Factor vigente: {{ number_format($factorActual, 0) }} EcoPoints por Bs 1.</div>
+                            </div>
+                        </div>
+
+                        {{-- Cálculo Automático de EcoPoints antes de guardar --}}
+                        <div class="p-3 mb-4 rounded-3 d-flex flex-wrap justify-content-between align-items-center gap-2"
+                             style="background:rgba(0,199,129,.08);border:1px solid rgba(0,199,129,.3);">
+                            <div>
+                                <div class="text-xs fw-bold text-uppercase" style="color:var(--qomer-emerald);letter-spacing:.06em;">
+                                    Costo Calculado Automáticamente
+                                </div>
+                                <div class="small" style="color:var(--qomer-text-muted);" id="calcFormulaText">
+                                    Bs {{ number_format((float)$valorBsInicial, 2) }} × {{ number_format($factorActual, 0) }} pts/Bs
+                                </div>
+                            </div>
+                            <div class="text-end">
+                                <div class="h4 mb-0 fw-bold font-mono" style="color:var(--qomer-amber);" id="calcEcoPointsDisplay">
+                                    {{ number_format($incentive->ecoPointsRequired) }} pts
+                                </div>
+                                <div class="text-xs" style="color:var(--qomer-text-muted);">EcoPoints requeridos en Android</div>
                             </div>
                         </div>
 
@@ -239,13 +266,18 @@
 @push('scripts')
 <script>
 document.addEventListener('DOMContentLoaded', function() {
+    const factorConversion = parseFloat("{{ $factorConversion ?? 100 }}") || 100;
+
     const titleInput     = document.getElementById('inputTitle');
     const categorySelect = document.getElementById('selectCategory');
-    const pointsInput    = document.getElementById('inputPoints');
+    const valorBsInput   = document.getElementById('inputValorBs');
     const stockInput     = document.getElementById('inputStock');
     const imageInput     = document.getElementById('inputImage');
     const descInput      = document.getElementById('inputDesc');
     const switchAvail    = document.getElementById('switchAvailable');
+
+    const calcDisplay    = document.getElementById('calcEcoPointsDisplay');
+    const calcFormula    = document.getElementById('calcFormulaText');
 
     const previewTitle    = document.getElementById('previewTitle');
     const previewCategory = document.getElementById('previewCategory');
@@ -256,9 +288,15 @@ document.addEventListener('DOMContentLoaded', function() {
     const previewStatus   = document.getElementById('previewStatus');
 
     function updatePreview() {
+        const valorBs = parseFloat(valorBsInput.value) || 0;
+        const ecoPoints = valorBs > 0 ? Math.round(valorBs * factorConversion) : 0;
+
+        calcDisplay.textContent = ecoPoints.toLocaleString('es-BO') + ' pts';
+        calcFormula.textContent = `Bs ${valorBs.toFixed(2)} × ${factorConversion} pts/Bs = ${ecoPoints.toLocaleString('es-BO')} EcoPoints`;
+
         previewTitle.textContent    = titleInput.value.trim()  || 'Título del Incentivo';
         previewCategory.textContent = categorySelect.value     || 'General';
-        previewPoints.textContent   = (pointsInput.value || 0) + ' pts';
+        previewPoints.textContent   = ecoPoints.toLocaleString('es-BO') + ' pts';
         previewStock.textContent    = (stockInput.value  || 0) + ' uds';
         previewDesc.textContent     = descInput.value.trim()   || 'Descripción...';
 
@@ -275,8 +313,9 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
-    [titleInput, pointsInput, stockInput, imageInput, descInput].forEach(el => el.addEventListener('input', updatePreview));
+    [titleInput, valorBsInput, stockInput, imageInput, descInput].forEach(el => el.addEventListener('input', updatePreview));
     [categorySelect, switchAvail].forEach(el => el.addEventListener('change', updatePreview));
+    updatePreview();
 });
 </script>
 @endpush

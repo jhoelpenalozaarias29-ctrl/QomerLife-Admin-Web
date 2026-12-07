@@ -151,7 +151,7 @@
                             {{ $incentive->description }}
                         </p>
 
-                        {{-- Puntos y Stock --}}
+                        {{-- Puntos, Valor Bs y Stock --}}
                         <div class="p-2 rounded-3 mb-3 d-flex justify-content-between align-items-center" style="background:var(--qomer-surface-elevated);border:1px solid var(--qomer-border);">
                             <div>
                                 <div style="font-size:10px;color:var(--qomer-text-muted);font-weight:700;letter-spacing:.06em;">COSTO</div>
@@ -159,6 +159,11 @@
                                     <svg width="12" height="12" viewBox="0 0 24 24" fill="var(--qomer-amber)" stroke="none" class="me-1"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
                                     {{ number_format($incentive->ecoPointsRequired) }} pts
                                 </div>
+                                @if($incentive->valorBs !== null)
+                                    <div class="font-mono" style="font-size:11px;color:var(--qomer-emerald);">
+                                        Ref: Bs {{ number_format($incentive->valorBs, 2) }}
+                                    </div>
+                                @endif
                             </div>
                             <div class="text-end">
                                 <div style="font-size:10px;color:var(--qomer-text-muted);font-weight:700;letter-spacing:.06em;">STOCK</div>

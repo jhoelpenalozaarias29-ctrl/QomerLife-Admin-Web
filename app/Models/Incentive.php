@@ -13,6 +13,8 @@ class Incentive
         public int $availableQuantity = 100,
         public bool $isAvailable = true,
         public string $imageUrl = '',
+        public ?float $valorBs = null,
+        public ?float $factorConversionAplicado = null,
         public ?\DateTimeInterface $createdAt = null,
         public ?\DateTimeInterface $updatedAt = null,
         public array $attributes = []
@@ -30,6 +32,8 @@ class Incentive
             availableQuantity: (int)($data['availableQuantity'] ?? ($data['stock'] ?? 0)),
             isAvailable: (bool)($data['isAvailable'] ?? ($data['activo'] ?? true)),
             imageUrl: $data['imageUrl'] ?? ($data['imagen'] ?? ''),
+            valorBs: isset($data['valorBs']) && is_numeric($data['valorBs']) ? (float)$data['valorBs'] : null,
+            factorConversionAplicado: isset($data['factorConversionAplicado']) && is_numeric($data['factorConversionAplicado']) ? (float)$data['factorConversionAplicado'] : null,
             createdAt: isset($data['createdAt']) ? self::parseDateTime($data['createdAt']) : null,
             updatedAt: isset($data['updatedAt']) ? self::parseDateTime($data['updatedAt']) : null,
             attributes: $data,
@@ -38,7 +42,7 @@ class Incentive
 
     public function toFirestore(): array
     {
-        return [
+        $payload = [
             'id' => $this->id,
             'title' => $this->title,
             'description' => $this->description,
@@ -49,6 +53,15 @@ class Incentive
             'imageUrl' => $this->imageUrl,
             'updatedAt' => new \DateTimeImmutable(),
         ];
+
+        if ($this->valorBs !== null) {
+            $payload['valorBs'] = $this->valorBs;
+        }
+        if ($this->factorConversionAplicado !== null) {
+            $payload['factorConversionAplicado'] = $this->factorConversionAplicado;
+        }
+
+        return $payload;
     }
 
     private static function parseDateTime(mixed $val): ?\DateTimeInterface

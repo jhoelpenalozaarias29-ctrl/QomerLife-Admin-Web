@@ -321,6 +321,9 @@
             </div>
 
             {{-- 2. GESTIÓN DE PRODUCTOS Y VALORACIÓN DE ECOPOINTS --}}
+            @php
+                $productosSinPeso = collect($productos)->filter(fn($item) => !isset($item['pesoGramos']) || (float)$item['pesoGramos'] <= 0)->count();
+            @endphp
             <div class="card-stat p-0 overflow-hidden mb-4">
                 <div class="px-4 py-3 d-flex flex-wrap justify-content-between align-items-center gap-2" style="border-bottom:1px solid var(--qomer-border);background:var(--qomer-surface-elevated);">
                     <div>
@@ -331,6 +334,13 @@
                         <div class="text-xs mt-1" style="color:var(--qomer-text-muted);">
                             Los puntos se calculan automáticamente según el peso promedio del envase y los precios de PET/Aluminio.
                         </div>
+                        @if($productosSinPeso > 0)
+                            <div class="mt-2">
+                                <span class="badge" style="background:rgba(245,158,11,.15);color:var(--qomer-amber);border:1px solid rgba(245,158,11,.35);font-size:0.75rem;">
+                                    ⚠️ {{ $productosSinPeso }} producto(s) sin peso configurado — edita su peso en gramos para habilitar el cálculo automático
+                                </span>
+                            </div>
+                        @endif
                     </div>
                     <button class="btn btn-sm btn-qomer" data-bs-toggle="modal" data-bs-target="#createProductModal">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="me-1"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>

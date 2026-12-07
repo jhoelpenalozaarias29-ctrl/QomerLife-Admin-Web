@@ -8,6 +8,7 @@ use App\Repositories\Contracts\SettingsRepositoryInterface;
 use App\Repositories\Contracts\AuditLogRepositoryInterface;
 use App\Repositories\Contracts\ProductRepositoryInterface;
 use App\Repositories\Contracts\PriceHistoryRepositoryInterface;
+use App\Repositories\Contracts\IncentiveRepositoryInterface;
 use App\Services\Pricing\PricingCalculatorService;
 use Illuminate\Support\Facades\Log;
 
@@ -18,6 +19,7 @@ class SettingsController extends Controller
         private readonly AuditLogRepositoryInterface $auditLogRepository,
         private readonly ProductRepositoryInterface $productRepository,
         private readonly PriceHistoryRepositoryInterface $priceHistoryRepository,
+        private readonly IncentiveRepositoryInterface $incentiveRepository,
         private readonly PricingCalculatorService $pricingCalculatorService
     ) {
     }
@@ -189,21 +191,51 @@ class SettingsController extends Controller
                 }
             }
 
-            // 4. Registro de auditoría
+            // 4. Si cambió el factor de conversión, recalcular incentivos futuros que tengan valorBs configurado (sin alterar canjes históricos)
+            $recalculatedIncentivesCount = 0;
+            if (abs($oldFactor - $newFactor) > 0.0001) {
+                $incentives = $this->incentiveRepository->all();
+                foreach ($incentives as $incentive) {
+                    if ($incentive->valorBs !== null && $incentive->valorBs > 0) {
+                        $incCalc = $this->pricingCalculatorService->calculateForIncentive($incentive->valorBs, $mergedSettings);
+                        if ($incCalc['ecoPointsRequired'] >= 1) {
+                            $this->incentiveRepository->update($incentive->id, [
+                                'title' => $incentive->title,
+                                'description' => $incentive->description,
+                                'category' => $incentive->category,
+                                'availableQuantity' => $incentive->availableQuantity,
+                                'isAvailable' => $incentive->isAvailable,
+                                'imageUrl' => $incentive->imageUrl,
+                                'valorBs' => $incCalc['valorBs'],
+                                'factorConversionAplicado' => $incCalc['factorConversionAplicado'],
+                                'ecoPointsRequired' => $incCalc['ecoPointsRequired'],
+                            ]);
+                            $recalculatedIncentivesCount++;
+                        }
+                    }
+                }
+            }
+
+            // 5. Registro de auditoría
             $this->auditLogRepository->log(
                 action: 'UPDATE_ECONOMIC_PRICING',
-                description: "Actualización de precios: PET Bs {$newPet}/kg, Alum Bs {$newAlum}/kg, Factor {$newFactor}. Productos recalculados: {$recalculatedCount}",
+                description: "Actualización de precios: PET Bs {$newPet}/kg, Alum Bs {$newAlum}/kg, Factor {$newFactor}. Productos recalculados: {$recalculatedCount}. Incentivos recalculados: {$recalculatedIncentivesCount}",
                 userId: $adminId,
                 metadata: [
-                    'resource'          => 'settings',
-                    'resourceId'        => 'economic_pricing',
-                    'oldData'           => ['pet' => $oldPet, 'aluminio' => $oldAlum, 'factor' => $oldFactor],
-                    'newData'           => ['pet' => $newPet, 'aluminio' => $newAlum, 'factor' => $newFactor],
-                    'recalculatedCount' => $recalculatedCount,
+                    'resource'                    => 'settings',
+                    'resourceId'                  => 'economic_pricing',
+                    'oldData'                     => ['pet' => $oldPet, 'aluminio' => $oldAlum, 'factor' => $oldFactor],
+                    'newData'                     => ['pet' => $newPet, 'aluminio' => $newAlum, 'factor' => $newFactor],
+                    'recalculatedCount'           => $recalculatedCount,
+                    'recalculatedIncentivesCount' => $recalculatedIncentivesCount,
                 ]
             );
 
-            $msg = "Precios de materiales actualizados correctamente. Se recalcularon automáticamente {$recalculatedCount} productos con peso configurado.";
+            $msg = "Precios de materiales actualizados correctamente. Se recalcularon automáticamente {$recalculatedCount} productos con peso configurado";
+            if ($recalculatedIncentivesCount > 0) {
+                $msg .= " y {$recalculatedIncentivesCount} incentivos según el nuevo factor de conversión";
+            }
+            $msg .= ".";
             return redirect()->route('admin.settings.index')->with('success', $msg);
 
         } catch (\Throwable $e) {
